@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { ctx } from "@/lib/auth";
+import { PageHeader, Panel, Stats, Table, Badge } from "@/components/ui";
+import { Bars } from "@/components/charts";
+import { TxnDialog } from "@/components/txn-dialog";
+import { money, fmtDateTime, TXN_LABEL, nice } from "@/lib/format";
+import { TXN_SELECT, parties, type Txn } from "@/lib/queries";
+import { txnOptions } from "@/lib/txn-options";
+
+export default async function Overview() {
+  const c = await ctx();
+  const { d, recent, activity, o } = await c.db(async (q) => ({
+    d: (await q("select ims.dashboard() as d"))[0].d,
+    recent: await q<Txn>(`${TXN_SELECT} order by t.occurred_at desc limit 8`),
+    activity: await q("select * from ims.recent_activity(10)"),
+    o: await txnOptions(q, c.me, c.can("finance.manage")),
+  }));
+  const r = d.reimbursement;
+  const pct = (v: number) => (r.claimed ? Math.round((v / r.claimed) * 100) : 0);
+
+  return (
+    <>
+      <PageHeader title="Overview" sub="Calculated live from club records">
+        <Link className="btn btn-primary" href="/purchases/new">Add purchase</Link>
+        <TxnDialog o={o} label="Record payment" title="Record payment" types={["advance", "member_transfer", "fund_deposit", "fund_purchase", "repayment"]} />
+        {c.can("inventory.manage") && <Link className="btn" href="/inventory?add=1">Add component</Link>}
+        <TxnDialog o={o} label="Record reimbursement" title="Record college reimbursement" types={["college_receipt"]} />
+      </PageHeader>
+      <Stats items={[
+        { label: "Total expenditure", value: money(d.expenditure), href: "/purchases" },
+        { label: "Personal advances", value: money(d.advances), href: "/members" },
+        { label: "Received from college", value: money(d.college_received), href: "/reimbursements", note: d.college_held ? `${money(d.college_held)} not yet distributed` : undefined },
+        { label: "Pending from college", value: money(d.college_pending), href: "/reimbursements", note: `${money(d.unclaimed)} not yet claimed` },
+        { label: "Owed to members", value: money(d.owed_members), href: "/members", note: d.owed_fund ? `${money(d.owed_fund)} due back to fund` : undefined },
+        { label: "Common fund balance", value: money(d.fund_balance), href: "/fund" },
+        { label: "Inventory items", value: d.items, href: "/inventory" },
+        { label: "Pending purchase orders", value: d.pending_pos, href: "/purchases?status=open" },
+        { label: "Missing invoices", value: d.missing_invoices, href: "/purchases?invoice=missing", warn: d.missing_invoices > 0 },
+        { label: "Low-stock components", value: d.low_stock, href: "/inventory?low=1", warn: d.low_stock > 0 },
+      ]} />
+      <div className="grid gap-x-4 lg:grid-cols-2">
+        <Panel title="Monthly expenditure"><Bars data={d.monthly} /></Panel>
+        <Panel title="Member contributions"><Bars data={d.by_member} horizontal /></Panel>
+        <Panel title="Project expenditure"><Bars data={d.by_project} horizontal /></Panel>
+        <Panel title="Reimbursement progress">
+          <div className="flex flex-col gap-3 p-3">
+            {([["Approved", r.approved], ["Received", r.received], ["Distributed", r.distributed]] as const).map(([name, v]) => (
+              <div key={name}>
+                <div className="mb-1 flex justify-between"><span>{name}</span><span className="text-muted">{money(v)} of {money(r.claimed)} claimed</span></div>
+                <div className="h-2 overflow-hidden rounded-sm bg-hover"><div className="h-full bg-accent" style={{ width: `${pct(v)}%` }} /></div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </div>
+      <div className="grid gap-x-4 xl:grid-cols-2">
+        <Panel title={c.can("finance.view") ? "Recent transactions" : "Your recent transactions"} actions={<Link className="link" href="/ledger">Open ledger</Link>}>
+          <Table<Txn> rows={recent} empty="No transactions yet." cols={[
+            { h: "Date", cell: (t) => <Link className="link whitespace-nowrap" href={`/ledger/${t.id}`}>{fmtDateTime(t.occurred_at)}</Link> },
+            { h: "Type", cell: (t) => <>{TXN_LABEL[t.type]}<div className="text-[11px] text-muted">{parties(t).join(" → ")}</div></> },
+            { h: "Amount", num: true, cell: (t) => money(t.amount_paise) },
+            { h: "Status", cell: (t) => <Badge value={t.reversed ? "reversed" : t.status} /> },
+          ]} />
+        </Panel>
+        <Panel title="Recent activity">
+          <Table rows={activity} empty="No activity yet." cols={[
+            { h: "When", cell: (a: any) => <span className="whitespace-nowrap">{fmtDateTime(a.at)}</span> },
+            { h: "Who", cell: (a: any) => a.actor },
+            { h: "What", cell: (a: any) => `${a.action === "insert" ? "Added" : a.action === "update" ? "Updated" : "Removed"} ${nice(a.entity).toLowerCase()}${a.label ? `: ${a.label}` : ""}` },
+          ]} />
+        </Panel>
+      </div>
+    </>
+  );
+}

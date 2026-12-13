@@ -1,0 +1,134 @@
+import Link from "next/link";
+import { money, nice } from "@/lib/format";
+
+export function PageHeader({ title, sub, children }: { title: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 className="text-[17px] font-semibold tracking-tight">{title}</h1>
+        {sub && <p className="text-muted">{sub}</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+export function Panel({ title, actions, children, className = "" }: { title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={`panel mb-4 min-w-0 ${className}`}>
+      {(title || actions) && (
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+          <h2 className="text-[13px] font-semibold">{title}</h2>
+          <div className="flex flex-wrap gap-1.5">{actions}</div>
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export function Stats({ items }: { items: { label: string; value: React.ReactNode; href?: string; note?: string; warn?: boolean }[] }) {
+  return (
+    <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-3 xl:grid-cols-5">
+      {items.map((s) => {
+        const body = (
+          <div className="h-full bg-panel px-3 py-2.5">
+            <div className="text-[11.5px] text-muted">{s.label}</div>
+            <div className={`text-[17px] font-semibold ${s.warn ? "text-amber-600 dark:text-amber-400" : ""}`}>{s.value}</div>
+            {s.note && <div className="text-[11px] text-muted">{s.note}</div>}
+          </div>
+        );
+        return s.href ? <Link key={s.label} href={s.href} className="hover:opacity-80">{body}</Link> : <div key={s.label}>{body}</div>;
+      })}
+    </div>
+  );
+}
+
+const TONE: Record<string, string> = {
+  green: "bg-emerald-500", amber: "bg-amber-500", red: "bg-red-500", blue: "bg-sky-500", grey: "bg-zinc-400", purple: "bg-violet-500",
+};
+const STATUS: Record<string, keyof typeof TONE> = {
+  verified: "green", paid: "green", delivered: "green", fully_received: "green", active: "green", completed: "green", ok: "green",
+  pending: "amber", partial: "amber", partially_received: "amber", awaiting_approval: "amber", documents_pending: "amber", on_hold: "amber", low: "amber",
+  rejected: "red", cancelled: "red", missing: "red", reversed: "red", unpaid: "red",
+  approved: "blue", ordered: "blue", shipped: "blue", submitted: "blue", under_review: "blue", ready: "blue",
+  requested: "grey", inactive: "grey", graduated: "grey", alumni: "grey", archived: "grey", planning: "grey",
+};
+export function Badge({ value, text }: { value: string; text?: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <span className={`size-1.5 rounded-full ${TONE[STATUS[value] ?? "purple"]}`} />
+      {text ?? nice(value)}
+    </span>
+  );
+}
+
+export function Money({ v, strong }: { v: number; strong?: boolean }) {
+  return <span className={strong ? "font-semibold" : undefined}>{money(v)}</span>;
+}
+
+export type Col<T> = { h: React.ReactNode; cell: (row: T) => React.ReactNode; num?: boolean; hide?: boolean };
+export function Table<T>({ cols, rows, empty = "Nothing here yet." }: { cols: Col<T>[]; rows: T[]; empty?: React.ReactNode }) {
+  if (!rows.length) return <div className="px-3 py-8 text-center text-muted">{empty}</div>;
+  const shown = cols.filter((c) => !c.hide);
+  return (
+    <div className="overflow-x-auto">
+      <table className="tbl">
+        <thead><tr>{shown.map((c, i) => <th key={i} className={c.num ? "num" : ""}>{c.h}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r: any, i) => (
+            <tr key={r.id ?? i}>{shown.map((c, j) => <td key={j} className={c.num ? "num" : ""}>{c.cell(r)}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export const PAGE_SIZE = 25;
+export type Search = Record<string, string | undefined>;
+export const pageNo = (s: Search) => Math.max(1, Number(s.page) || 1);
+export const qs = (s: Search, extra: Search = {}) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries({ ...s, ...extra })) if (v) p.set(k, v);
+  return p.size ? `?${p}` : "";
+};
+
+export function Pager({ search, total, path }: { search: Search; total: number; path: string }) {
+  const page = pageNo(search), pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  return (
+    <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-1.5 text-muted">
+      <span>{total.toLocaleString("en-IN")} record{total === 1 ? "" : "s"}</span>
+      <span className="flex items-center gap-2">
+        {page > 1 && <Link className="btn btn-sm" href={path + qs(search, { page: String(page - 1) })}>Previous</Link>}
+        Page {page} of {pages}
+        {page < pages && <Link className="btn btn-sm" href={path + qs(search, { page: String(page + 1) })}>Next</Link>}
+      </span>
+    </div>
+  );
+}
+
+export function Tabs({ tabs, current }: { tabs: { id: string; label: string; href: string }[]; current: string }) {
+  return (
+    <nav className="mb-3 flex gap-3 overflow-x-auto border-b border-line">
+      {tabs.map((t) => (
+        <Link key={t.id} href={t.href} className={`-mb-px whitespace-nowrap border-b-2 px-0.5 py-1.5 ${t.id === current ? "border-accent font-medium" : "border-transparent text-muted"}`}>
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function Details({ rows }: { rows: [string, React.ReactNode][] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 p-3 md:grid-cols-3 lg:grid-cols-4">
+      {rows.map(([k, v]) => (
+        <div key={k} className="min-w-0">
+          <dt className="text-[11.5px] text-muted">{k}</dt>
+          <dd className="break-words">{v || v === 0 ? v : "—"}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

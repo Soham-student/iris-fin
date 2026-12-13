@@ -1,0 +1,53 @@
+name: Backup
+
+# Daily encrypted copy of the database, logins and stored files.
+# Keep the repository private. Add these repository secrets (Settings > Secrets and variables > Actions):
+#   DIRECT_URL, DATABASE_CA, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, BACKUP_PASSPHRASE
+on:
+  schedule:
+    - cron: "30 20 * * *" # 02:00 IST
+  workflow_dispatch: {}
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PG_MAJOR: "17" # must be the same as, or newer than, your Supabase Postgres version
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install matching PostgreSQL tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y "postgresql-client-$PG_MAJOR"
+          echo "/usr/lib/postgresql/$PG_MAJOR/bin" >> "$GITHUB_PATH"
+      - name: Back up
+        run: npm run backup -- out
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          DATABASE_CA: ${{ secrets.DATABASE_CA }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Encrypt
+        if: ${{ !cancelled() }}
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -o pipefail
+          test -n "$BACKUP_PASSPHRASE" || { echo "Set the BACKUP_PASSPHRASE secret"; exit 1; }
+          test -f out/manifest.json
+          tar -czf - out | gpg --batch --symmetric --cipher-algo AES256 --passphrase-file <(printf '%s' "$BACKUP_PASSPHRASE") -o ims-backup.tar.gz.gpg
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ims-backup-${{ github.run_id }}
+          path: ims-backup.tar.gz.gpg
+          retention-days: 30
+          if-no-files-found: error
