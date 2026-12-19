@@ -92,6 +92,54 @@ export type Txn = {
   total: number;
 };
 
+export type Reimbursement = {
+  id: string;
+  po_no: string;
+  purchase_date: string;
+  items: string | null;
+  project: string | null;
+  member_id: string;
+  member: string;
+  paid: number;
+  returned: number;
+  due: number;
+  pending: boolean;
+  rejected: boolean;
+  reject_reason: string | null;
+  review_id: string | null;
+  claim_stage: string | null;
+  total: number;
+};
+
+/** One row per person and purchase: what they paid, what came back, and where it is. Row level security limits
+ *  members to their own rows. */
+export const reimbursements = (
+  q: Q,
+  opt: { member?: string; purchase?: string; view?: string; limit?: number; offset?: number } = {},
+) =>
+  q<Reimbursement>(
+    `with share as (
+       select x.purchase_id, x.member_id,
+         coalesce(sum(x.amount_paise) filter (where x.active and x.kind='contrib'),0) as paid,
+         coalesce(sum(x.amount_paise) filter (where x.active and x.kind='returned'),0) as returned,
+         coalesce(sum(x.amount_paise) filter (where x.active and x.kind='claim'),0) as due,
+         bool_or(t.status='pending') as pending, bool_or(t.status='rejected') as rejected,
+         (array_agg(t.reject_reason order by t.created_at desc) filter (where t.status='rejected'))[1] as reject_reason,
+         coalesce((array_agg(t.id order by t.created_at) filter (where t.status='pending'))[1], (array_agg(t.id order by t.created_at desc))[1]) as review_id
+       from ims.postings x join ims.transactions t on t.id=x.txn_id
+       where x.purchase_id is not null and x.member_id is not null
+         and ($1::uuid is null or x.member_id=$1) and ($2::uuid is null or x.purchase_id=$2)
+       group by 1,2)
+     select p.id, p.po_no, p.purchase_date, pr.name as project, m.full_name as member, s.*, count(*) over() as total,
+       (select string_agg(i.name, ', ' order by i.name) from ims.purchase_items i where i.purchase_id=p.id) as items,
+       (select c.stage from ims.claim_purchases cp join ims.claims c on c.id=cp.claim_id
+         where cp.purchase_id=p.id and c.stage<>'rejected' order by c.created_at desc limit 1) as claim_stage
+     from share s join ims.purchases p on p.id=s.purchase_id join ims.members m on m.id=s.member_id left join ims.projects pr on pr.id=p.project_id
+     where case $3 when 'check' then s.pending when 'open' then s.due>0 when 'paid' then s.due<=0 and s.returned>0 else true end
+     order by p.purchase_date desc, length(p.po_no) desc, p.po_no desc, m.full_name limit $4 offset $5`,
+    [opt.member ?? null, opt.purchase ?? null, opt.view ?? "", opt.limit ?? PAGE_SIZE, opt.offset ?? 0],
+  );
+
 const TXN_COLUMNS = `t.id, t.txn_no, t.occurred_at, t.type, t.amount_paise, t.status, t.reversed, t.reverses_id, t.method, t.reference_no, t.description, t.counterparty,
     s.full_name as sender, r.full_name as receiver, t.sender_id = t.receiver_id as same_party, f.name as fund, p.po_no, t.purchase_id, pr.name as project, c.claim_no, t.claim_id,
     coalesce((select json_agg(json_build_object('id',d.id,'file_name',d.file_name,'mime',d.mime) order by d.created_at)
@@ -108,8 +156,11 @@ const SORTS: Record<string, string> = {
   amount_asc: "t.amount_paise, t.id",
 };
 const uuid = (v?: string) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined);
-const day = (v?: string) =>
-  v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined;
+/** A real calendar date, or undefined. Anything else in the address would make the database query fail. */
+export const day = (v?: string) =>
+  v && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00Z`).getUTCDate() === Number(v.slice(8))
+    ? v
+    : undefined;
 
 /** Server-side search, filtering, sorting and pagination for the ledger. */
 export function txnQuery(

@@ -122,7 +122,8 @@ Add a member on the **Members** page, with an email address. New members start a
   on record, together with their login. You cannot delete yourself or the last administrator. Members with
   history must be set to *Archived* instead, so financial records are never lost.
 
-  Migrations 0009 (claims before payment) and 0010 (delete member) must be applied: `npm run db:migrate`.
+  Migrations 0009 (claims before payment), 0010 (delete member) and 0011 (members see only their own records) must be
+  applied before this version is used: `npm run db:migrate`.
 
   Some mail scanners open links before the person does, which uses them up. If that happens, use a temporary
   password instead.
@@ -142,13 +143,13 @@ Members can hold several. Edit them, and purchase approval limits, under Setting
 | Treasurer | See and record money, verify payments, reimbursements, approve purchases up to ₹5,000 |
 | Procurement Manager | Purchases, suppliers, invoices |
 | Inventory Manager | Stock, deliveries, bill of materials |
-| General Member | Request purchases, record own payments and upload proofs, see club summaries and inventory |
+| General Member | Request reimbursements and purchases, record own payments and upload proofs. Sees only the purchases, payments and claims they are part of, plus projects and inventory |
 | Project Lead | Projects and bill of materials |
 | Auditor | Read-only view of money, documents and the activity log |
 | Faculty Coordinator | Read-only view of money and the activity log |
 
 Two club policies are switches under Settings → Organisation: whether members see each other's contribution totals
-(on) and whether every member may open payment screenshots (off).
+(off) and whether every member may open payment screenshots (off).
 
 ## 7. Bringing in old records
 

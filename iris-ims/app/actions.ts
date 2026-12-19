@@ -9,7 +9,12 @@ import { friendly } from "@/lib/errors";
 import { handlers, type Result } from "@/lib/handlers";
 import { adminClient, userClient, BUCKET } from "@/lib/supabase";
 
-export type State = { ok?: string; error?: string; secret?: string };
+export type State = {
+  ok?: string;
+  error?: string;
+  secret?: string;
+  created?: { purchase: string; payment: string };
+};
 
 async function allowed(key: string, max: number, seconds: number) {
   const { rows } = await pool().query(
@@ -33,7 +38,11 @@ export async function act(_prev: State, form: FormData): Promise<State> {
   }
   revalidatePath("/", "layout");
   if (result?.redirect) redirect(result.redirect);
-  return { ok: result?.message ?? "Saved", secret: result?.secret };
+  return {
+    ok: result?.message ?? "Saved",
+    secret: result?.secret,
+    created: result?.created,
+  };
 }
 
 export async function login(_prev: State, form: FormData): Promise<State> {

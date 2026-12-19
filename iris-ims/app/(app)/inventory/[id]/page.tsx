@@ -8,6 +8,7 @@ import { MoveDialog } from "@/components/move-dialog";
 import { money, fmtDateTime, fmtDate, qty, nice } from "@/lib/format";
 import { lookups, options } from "@/lib/queries";
 import { attachmentsFor } from "@/lib/attachments";
+import { seesAllPurchases } from "@/lib/access";
 import { componentFields } from "../fields";
 
 export default async function Component({ params }: { params: Promise<{ id: string }> }) {
@@ -67,7 +68,7 @@ export default async function Component({ params }: { params: Promise<{ id: stri
           { h: "Note", cell: (r: any) => r.note ?? (r.to_location ? `${r.from_location ?? "—"} → ${r.to_location}` : "—") },
         ]} />
       </Panel>
-      <Panel title="Associated purchases">
+      <Panel title={seesAllPurchases(c.can) ? "Associated purchases" : "Your purchases of this part"}>
         <Table rows={d.purchases} empty="Not linked to any purchase." cols={[
           { h: "Purchase", cell: (r: any) => <Link className="link" href={`/purchases/${r.purchase_id}`}>{r.po_no}</Link> }, { h: "Date", cell: (r: any) => fmtDate(r.purchase_date) },
           { h: "Ordered", num: true, cell: (r: any) => qty(r.qty) }, { h: "Received", num: true, cell: (r: any) => qty(r.received_qty) }, { h: "Unit price", num: true, cell: (r: any) => money(r.unit_price_paise) },

@@ -84,13 +84,13 @@ export default async function Member({ params, searchParams }: { params: Promise
       </PageHeader>
       <Notice search={s} />
 
-      <Stats items={[
+      {t && <Stats items={[
         { label: "Total personal advances", value: val(t?.contributed), note: t?.unverified ? `${money(t.unverified)} paid but unverified` : undefined },
         { label: "Reimbursements received", value: val(t?.returned) },
         { label: "Outstanding owed to member", value: val(t?.outstanding), warn: t?.outstanding > 0 },
         { label: "Common fund deposit", value: val(t?.deposit) },
         { label: "Pending fund contribution", value: val(t?.pending_contribution), warn: t?.pending_contribution > 0 },
-      ]} />
+      ]} />}
 
       <Panel title="Details">
         <Details rows={[["Department", m.department], ["Year", m.year_of_study], ["Batch", m.batch], ["Teams", teamNames], ["Joined", fmtDate(m.joined_on)],

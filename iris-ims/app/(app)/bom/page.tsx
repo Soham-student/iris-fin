@@ -35,7 +35,7 @@ export default async function Bom({
       actual: pid
         ? (
             await q(
-              "select coalesce(sum(mn.paid_paise),0) as v from ims.purchases p join ims.purchase_money mn on mn.purchase_id=p.id where p.project_id=$1",
+              "select ims.project_spent($1) as v",
               [pid],
             )
           )[0].v
@@ -217,7 +217,7 @@ export default async function Bom({
               { label: "Estimated cost", value: money(estimated) },
               {
                 label: "Actual spend on project",
-                value: money(d.actual),
+                value: d.actual === null ? "Private" : money(d.actual),
                 warn: estimated > 0 && d.actual > estimated,
               },
             ]}

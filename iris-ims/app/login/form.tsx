@@ -6,7 +6,7 @@ import { Message } from "@/components/form";
 export function LoginForm() {
   const [state, action, busy] = useActionState<State, FormData>(login, {});
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form action={action} className="flex flex-col gap-4">
       <label className="field"><span>Email</span><input className="input" name="email" type="email" autoComplete="username" required /></label>
       <label className="field"><span>Password</span><input className="input" name="password" type="password" autoComplete="current-password" required /></label>
       <Message state={state} />

@@ -21,6 +21,7 @@ export const getSession = cache(async () => {
     uid,
     email: data.user.email!,
     me: me as { id: string; full_name: string; code: string; status: string } | undefined,
+    perms,
     can: (p: string) => perms.includes("*") || perms.includes(p),
   };
 });

@@ -4,22 +4,81 @@ import {
   PageHeader,
   Panel,
   Table,
+  Tabs,
   Badge,
   Stats,
   Pager,
   pageNo,
+  qs,
   PAGE_SIZE,
   type Search,
 } from "@/components/ui";
 import { FormDialog } from "@/components/form";
+import { ReimbursementTable } from "@/components/reimbursements";
 import { money, fmtDate } from "@/lib/format";
+import { reimbursements } from "@/lib/queries";
 
-export default async function Reimbursements({
-  searchParams,
-}: {
-  searchParams: Promise<Search>;
-}) {
+const VIEWS = [["", "All"], ["check", "To check"], ["open", "Not paid back"], ["paid", "Paid back"]] as const;
+
+export default async function Reimbursements({ searchParams }: { searchParams: Promise<Search> }) {
   const s = await searchParams;
+  const c = await ctx();
+  const all = c.can("finance.view");
+  return all && s.tab === "claims" ? <Claims s={s} /> : <Requests s={s} all={all} />;
+}
+
+const AdminTabs = ({ current }: { current: string }) => (
+  <Tabs
+    current={current}
+    tabs={[
+      { id: "requests", label: "Member requests", href: "/reimbursements" },
+      { id: "claims", label: "Claims to the college", href: "/reimbursements?tab=claims" },
+    ]}
+  />
+);
+
+/** What people paid from their own pocket. Finance sees everyone's; a member sees only their own. */
+async function Requests({ s, all }: { s: Search; all: boolean }) {
+  const c = await ctx();
+  const view = VIEWS.some(([v]) => v === s.view) ? s.view : undefined;
+  const d = await c.db(async (q) => ({
+    rows: await reimbursements(q, { member: all ? undefined : c.me.id, view, offset: (pageNo(s) - 1) * PAGE_SIZE }),
+    totals: (await q(
+      `select coalesce(sum(contributed),0)::bigint as paid, coalesce(sum(returned),0)::bigint as returned, coalesce(sum(outstanding),0)::bigint as owed,
+              coalesce(sum(unverified),0)::bigint as checking from ims.member_totals($1)`, [all ? null : c.me.id]))[0],
+  }));
+  const t = d.totals;
+  return (
+    <>
+      <PageHeader
+        title={all ? "Reimbursements" : "My reimbursements"}
+        sub={all ? "Everyone's payments, and the money on its way back to them" : "What you paid for the club, and what has come back to you"}>
+        {(c.can("self.write") || c.can("finance.manage")) && <Link className="btn btn-primary" href="/reimbursements/new">Request reimbursement</Link>}
+      </PageHeader>
+      <Stats
+        items={[
+          { label: all ? "Paid by members" : "You paid", value: money(t.paid) },
+          { label: "Paid back", value: money(t.returned) },
+          { label: all ? "Still owed to members" : "Still owed to you", value: money(t.owed), warn: t.owed > 0 },
+          { label: "Being checked", value: money(t.checking), note: "Not verified by finance yet" },
+        ]}
+      />
+      {all && <AdminTabs current="requests" />}
+      <Panel>
+        <nav aria-label="Filter requests" className="flex flex-wrap gap-1.5 border-b border-line p-3">
+          {VIEWS.map(([v, label]) => (
+            <Link key={v} href={`/reimbursements${qs({ view: v })}`} className={`chip ${(view ?? "") === v ? "on" : ""}`} aria-current={(view ?? "") === v ? "true" : undefined}>{label}</Link>
+          ))}
+        </nav>
+        <ReimbursementTable rows={d.rows} people={all} canReview={c.can("finance.manage")}
+          empty={view ? "Nothing matches this filter." : "No requests yet. Bought something for the club? Request a reimbursement to get your money back."} />
+        <Pager search={{ view, page: s.page }} total={d.rows[0]?.total ?? 0} path="/reimbursements" />
+      </Panel>
+    </>
+  );
+}
+
+async function Claims({ s }: { s: Search }) {
   const c = await ctx();
   const finance = c.can("finance.manage");
   const d = await c.db(async (q) => ({
@@ -120,6 +179,7 @@ export default async function Reimbursements({
           },
         ]}
       />
+      <AdminTabs current="claims" />
       <Panel>
         <Table
           rows={d.rows}
@@ -135,7 +195,7 @@ export default async function Reimbursements({
                 </Link>
               ),
             },
-            { h: "Purchases", cell: (r: any) => r.purchases },
+            { h: "Purchases", cell: (r: any) => <div className="min-w-28">{r.purchases}</div> },
             { h: "Stage", cell: (r: any) => <Badge value={r.stage} /> },
             { h: "Claimed", num: true, cell: (r: any) => money(r.claimed) },
             {

@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { withUser, type Q } from "./db";
 import type { requireSession } from "./auth";
 import { adminClient, userClient, BUCKET } from "./supabase";
-import { fromIST, toPaise, money } from "./format";
+import { fromIST, toPaise, money, todayIST } from "./format";
 import { readRows } from "./sheet";
 import { runImport } from "./importer";
 import { demoFiles } from "./demo-files";
@@ -12,6 +12,8 @@ export type Result = {
   message?: string;
   redirect?: string;
   secret?: string;
+  /** Records just made, for a form that goes on to attach files to them. */
+  created?: { purchase: string; payment: string };
 } | void;
 type Handler = (f: FormData, s: Session) => Promise<Result>;
 
@@ -221,6 +223,10 @@ export const handlers: Record<string, Handler> = {
       )
         throw new Error("Choose a PDF invoice no larger than 3 MB.");
     }
+    // checked before anything is saved, so a bad file cannot leave a purchase behind
+    const bytes = invoiceFile && Buffer.from(await invoiceFile.arrayBuffer());
+    if (bytes && bytes.subarray(0, 5).toString("ascii") !== "%PDF-")
+      throw new Error("The selected file is not a valid PDF.");
     const items = (JSON.parse(req(f, "items")) as any[])
       .filter((i) => i.name?.trim())
       .map((i) => {
@@ -268,10 +274,7 @@ export const handlers: Record<string, Handler> = {
       invoice_not_required: bool(f, "invoice_not_required"),
       is_historical: bool(f, "is_historical"),
     });
-    if (invoiceFile) {
-      const bytes = Buffer.from(await invoiceFile.arrayBuffer());
-      if (bytes.subarray(0, 5).toString("ascii") !== "%PDF-")
-        throw new Error("The selected file is not a valid PDF.");
+    if (invoiceFile && bytes) {
       const path = `${s.uid}/${randomUUID()}.pdf`;
       const storage = adminClient().storage.from(BUCKET);
       const uploaded = await storage.upload(path, bytes, {
@@ -348,6 +351,51 @@ export const handlers: Record<string, Handler> = {
   },
 
   /* ---------- reimbursements ---------- */
+  /** "I bought this, please pay me back": the purchase and the payment are saved together, or not at all. */
+  async requestReimbursement(f, s) {
+    const paise = toPaise(req(f, "amount", "the amount you paid"));
+    const date = req(f, "date", "the date you paid");
+    const key = req(f, "_key");
+    const finance = s.can("finance.manage");
+    const payer = (finance && str(f, "member_id")) || s.me.id;
+    const common = { payment_method: str(f, "method"), project_id: str(f, "project_id") };
+    const created = await db(s, async (q) => {
+      const [{ id: purchase }] = await q("select ims.save_purchase($1) as id", [
+        JSON.stringify({
+          ...common,
+          items: [{ name: req(f, "item", "what you bought"), qty: 1, unit_price_paise: paise }],
+          purchase_date: date,
+          supplier_id: str(f, "supplier_id"),
+          invoice_no: str(f, "invoice_no"),
+          invoice_not_required: bool(f, "no_bill"),
+          notes: str(f, "notes"),
+          requested_by: payer, // the database ignores this unless the sender is an administrator
+          idempotency_key: key,
+        }),
+      ]);
+      // save_purchase holds the ledger lock until commit, so two requests cannot both pass this
+      const reference = str(f, "reference_no");
+      if (reference && (await q("select ims.payment_already_used($1,$2,$3) as used", [reference, paise, `${key}:pay`]))[0].used)
+        throw new Error("This payment reference has already been submitted with the same amount.");
+      const [{ id: payment }] = await q("select ims.post_txn($1) as id", [
+        JSON.stringify({
+          type: "advance",
+          sender_id: payer,
+          purchase_id: purchase,
+          amount_paise: paise,
+          occurred_at: date === todayIST() ? null : fromIST(`${date}T12:00`),
+          method: common.payment_method,
+          reference_no: reference,
+          verified: finance && bool(f, "verified"),
+          idempotency_key: `${key}:pay`,
+        }),
+      ]);
+      const [{ status }] = await q("select status from ims.purchases where id=$1", [purchase]);
+      if (status === "requested") await q("select ims.set_purchase_status($1,'awaiting_approval')", [purchase]);
+      return { purchase, payment };
+    });
+    return { message: "Request submitted", created };
+  },
   async saveClaim(f, s) {
     const purchases = f.getAll("po").map((id) => ({
       purchase_id: String(id),

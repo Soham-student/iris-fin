@@ -1,33 +1,59 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root { --bg: #fafafa; --panel: #ffffff; --line: #e6e6e8; --text: #18181b; --muted: #6b6b74; --hover: #f2f2f4; --accent: #6846d9; --accent-soft: #efebfc; }
-.dark { --bg: #111113; --panel: #18181b; --line: #2a2a2f; --text: #ececee; --muted: #96969f; --hover: #222227; --accent: #8b6cf0; --accent-soft: #241d3d; color-scheme: dark; }
+:root { --bg: #f7f6fa; --panel: #ffffff; --line: #e5e3ec; --text: #1b1825; --muted: #625d70; --hover: #f3f1f8; --field: #8f899f; --accent: #6846d9; --accent-soft: #efebfc; --on-accent: #ffffff; }
+.dark { --bg: #121017; --panel: #1b1822; --line: #2f2b3a; --text: #eeecf3; --muted: #a39db2; --hover: #25212f; --field: #6f6980; --accent: #a78bfa; --accent-soft: #2a2243; --on-accent: #17121f; color-scheme: dark; }
 @theme inline {
   --color-bg: var(--bg); --color-panel: var(--panel); --color-line: var(--line); --color-text: var(--text);
-  --color-muted: var(--muted); --color-hover: var(--hover); --color-accent: var(--accent); --color-accent-soft: var(--accent-soft);
+  --color-muted: var(--muted); --color-hover: var(--hover); --color-field: var(--field); --color-accent: var(--accent); --color-accent-soft: var(--accent-soft); --color-on-accent: var(--on-accent);
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
-body { background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
-a.link { color: var(--accent); } a.link:hover { text-decoration: underline; }
+body { background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+a.link, button.link { color: var(--accent); } a.link:hover, button.link:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 
 @layer components {
-  .btn { @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-line bg-panel px-2.5 text-[12.5px] font-medium whitespace-nowrap cursor-pointer hover:bg-hover disabled:opacity-50 disabled:cursor-default; }
-  .btn-primary { @apply border-accent bg-accent text-white hover:bg-accent hover:opacity-90; }
+  .btn { @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-3.5 text-[13.5px] font-medium whitespace-nowrap cursor-pointer hover:bg-hover disabled:opacity-50 disabled:cursor-default; }
+  .btn-primary { @apply border-accent bg-accent text-on-accent hover:bg-accent hover:opacity-90; }
   .btn-danger { @apply text-red-600 dark:text-red-400; }
-  .btn-sm { @apply h-6 px-1.5 text-[11.5px]; }
-  .input { @apply h-8 w-full min-w-0 rounded-md border border-line bg-panel px-2 text-[13px] outline-none focus:border-accent; }
-  textarea.input { @apply h-auto py-1.5; }
-  .field { @apply flex flex-col gap-1 text-[11.5px] font-medium text-muted; }
+  .btn-sm { @apply h-7 rounded-md px-2 text-[12.5px]; }
+  .chip { @apply inline-flex h-8 items-center rounded-full border border-line px-3 text-[13px] text-muted hover:bg-hover hover:text-text; }
+  .chip.on { @apply border-transparent bg-accent-soft font-medium text-accent; }
+  .input { @apply h-9 w-full min-w-0 rounded-lg border border-field bg-panel px-2.5 text-[14px] focus:border-accent disabled:opacity-50; }
+  textarea.input { @apply h-auto py-2; }
+  .input[type="file"] { @apply h-auto p-1.5; }
+  .input::file-selector-button { @apply mr-2.5 cursor-pointer rounded-md border-0 bg-accent-soft px-2.5 py-1 text-[13px] font-medium text-accent; }
+  .field { @apply flex flex-col gap-1.5 text-[13px] font-medium text-muted; }
   .field .input { @apply font-normal text-text; }
-  .panel { @apply rounded-md border border-line bg-panel; }
+  .panel { @apply rounded-xl border border-line bg-panel; }
+  .sub { @apply text-[12px] text-muted; }
   .tbl { @apply w-full border-collapse text-left; }
-  .tbl th { @apply border-b border-line px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted whitespace-nowrap; }
-  .tbl td { @apply border-b border-line px-3 py-1.5 align-middle; }
+  .tbl th { @apply border-b border-line px-4 py-2.5 text-[12.5px] font-medium text-muted whitespace-nowrap; }
+  .tbl td { @apply border-b border-line px-4 py-2.5 align-middle; }
   .tbl tbody tr:last-child td { @apply border-b-0; }
   .tbl tbody tr:hover { @apply bg-hover; }
   .num { @apply text-right whitespace-nowrap; }
+
+  .steps { @apply grid grid-cols-4 gap-1.5; }
+  .steps li { @apply border-t-4 border-line pt-2 text-[12.5px] text-muted; }
+  .steps li.done { @apply border-accent font-medium text-text; }
 }
-dialog { margin: auto; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0; max-height: 90dvh; width: min(560px, calc(100vw - 24px)); }
+
+/* On a phone each row of a list becomes a small card, with its column names beside the values. */
+@media (max-width: 639px) {
+  .input { font-size: 16px; } /* smaller text makes iOS zoom in on focus */
+  .tbl:has(td[data-label]) { display: block; }
+  .tbl:has(td[data-label]) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tbl:has(td[data-label]) tbody, .tbl:has(td[data-label]) tr, .tbl td[data-label] { display: block; }
+  .tbl:has(td[data-label]) tr { padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .tbl:has(td[data-label]) tr:last-child { border-bottom: 0; }
+  .tbl td[data-label] { display: flex; justify-content: flex-end; align-items: center; gap: 8px; border: 0; padding: 3px 0; text-align: right; white-space: normal; }
+  .tbl td[data-label]::before { content: attr(data-label); flex: none; margin-right: auto; color: var(--muted); font-weight: 400; }
+  .tbl td[data-label]:first-child { display: block; text-align: left; padding-bottom: 6px; }
+  .tbl td[data-label]:first-child::before { content: none; }
+  .tbl td[data-label]:empty, .tbl td[data-label] > :empty:not(input, img) { display: none; }
+}
+dialog { margin: auto; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 0; max-height: 90dvh; width: min(580px, calc(100vw - 24px)); }
 dialog.wide { width: min(900px, calc(100vw - 24px)); }
-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+dialog::backdrop { background: rgb(0 0 0 / 0.5); }

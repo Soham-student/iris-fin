@@ -13,6 +13,7 @@ import {
 import { SearchBox } from "@/components/form";
 import { money, fmtDate, nice } from "@/lib/format";
 import { options } from "@/lib/queries";
+import { seesAllPurchases } from "@/lib/access";
 import { invoiceStatus, reimbStatus } from "@/lib/status";
 
 const STATUSES = [
@@ -33,6 +34,7 @@ export default async function Purchases({
 }) {
   const s = await searchParams;
   const c = await ctx();
+  const all = seesAllPurchases(c.can);
   const d = await c.db(async (q) => ({
     rows: await q(
       `with page as (
@@ -80,8 +82,8 @@ export default async function Purchases({
   return (
     <>
       <PageHeader
-        title='Purchases'
-        sub='Requests, orders, payments and deliveries'>
+        title={all ? "Purchases" : "My purchases"}
+        sub={all ? "Requests, orders, payments and deliveries" : "Purchases you requested, ordered or paid for"}>
         <a className='btn' href='/api/export/purchases?format=xlsx'>
           Export
         </a>
@@ -106,7 +108,7 @@ export default async function Purchases({
         </div>
         <Table
           rows={d.rows}
-          empty='No purchases match.'
+          empty={all || s.q || s.status || s.project || s.supplier || s.invoice ? "No purchases match." : "You have no purchases yet."}
           cols={[
             {
               h: "ID",

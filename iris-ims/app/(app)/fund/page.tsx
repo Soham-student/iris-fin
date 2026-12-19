@@ -26,6 +26,7 @@ export default async function Fund({ searchParams }: { searchParams: Promise<Sea
     };
   });
   const { f } = d;
+  const own = d.deposits.find((x: any) => x.id === c.me.id);
   const fundFields = (v: any = {}): Field[] => [
     { name: "name", label: "Fund name", required: true, value: v.name },
     { name: "contribution", label: "Contribution per member (₹)", type: "money", required: true, value: v.contribution_paise ? v.contribution_paise / 100 : "" },
@@ -43,7 +44,11 @@ export default async function Fund({ searchParams }: { searchParams: Promise<Sea
       </PageHeader>
       {d.funds.length > 1 && <Tabs current={f.fund_id} tabs={d.funds.map((x: any) => ({ id: x.fund_id, label: x.name, href: `/fund?fund=${x.fund_id}` }))} />}
       {!f ? <Panel><p className="p-4 text-muted">No fund yet. The common fund is optional; create one to start collecting.</p></Panel> : <>
-        <Stats items={[
+        {!c.can("finance.view") ? <Stats items={[
+          { label: "Your target", value: money(own?.target) },
+          { label: "You have deposited", value: money(own?.deposit) },
+          { label: "Left to deposit", value: money(own ? Math.max(own.target - own.deposit, 0) : 0), warn: own?.deposit < own?.target },
+        ]} /> : <Stats items={[
           { label: "Target per member", value: money(f.contribution) },
           { label: "Target total", value: money(f.target) },
           { label: "Collected", value: money(f.collected) },
@@ -52,9 +57,8 @@ export default async function Fund({ searchParams }: { searchParams: Promise<Sea
           { label: "Spent from fund", value: money(f.spent) },
           { label: "College money credited", value: money(f.reimbursed) },
           { label: "Still to be returned to fund", value: money(f.awaiting_restore) },
-        ]} />
-        <Panel title="Member deposits">
-          {!d.seesAll && <p className="px-3 pt-3 text-muted">Only your own deposit is shown. Other members' deposits are visible to finance officers.</p>}
+        ]} />}
+        {d.seesAll && <Panel title="Member deposits">
           <Table rows={d.deposits} cols={[
             { h: "Member", cell: (r: any) => <Link className="link" href={`/members/${r.id}`}>{r.full_name}</Link> },
             { h: "Target", num: true, cell: (r: any) => money(r.target) },
@@ -64,7 +68,7 @@ export default async function Fund({ searchParams }: { searchParams: Promise<Sea
             { h: "", hide: !finance, cell: (r: any) => <FormDialog label="Set target" title={`Target for ${r.full_name}`} className="btn btn-sm" action="fundTarget" hidden={{ fund_id: f.fund_id, member_id: r.id }}
               fields={[{ name: "target", label: "Target (₹)", type: "money", value: r.target_paise === null ? "" : r.target_paise / 100, hint: "Blank = the fund's standard amount" }]} /> },
           ]} />
-        </Panel>
+        </Panel>}
         <Panel title={d.seesAll ? "Fund transaction history" : "Your fund transactions"}>
           <Table rows={d.history} empty="No movements yet." cols={[
             { h: "Date", cell: (r: any) => fmtDateTime(r.occurred_at) },

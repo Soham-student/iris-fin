@@ -19,7 +19,9 @@ export default async function AppLayout({
       logo={s?.logo_data ?? null}
       user={c.me.full_name}
       demo={!!s?.demo_mode}
-      canManageSuppliers={c.can("purchases.manage")}>
+      role={c.can("*") ? "Administrator" : c.can("finance.manage") ? "Finance" : "Member"}
+      perms={c.perms}
+      active={c.me.status === "active"}>
       {children}
     </Shell>
   );

@@ -14,7 +14,7 @@ import { attachmentsFor } from "@/lib/attachments";
 export default async function Claim({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const c = await ctx();
-  const finance = c.can("finance.manage");
+  const finance = c.can("finance.manage"), all = c.can("finance.view");
   const d = await c.db(async (q) => {
     const [claim] = await q("select c.*, s.claimed, s.received, s.held from ims.claims c cross join lateral ims.claim_stats(c.id) s where c.id::text=$1", [id]);
     if (!claim) return null;
@@ -47,24 +47,25 @@ export default async function Claim({ params }: { params: Promise<{ id: string }
             { name: "remarks", label: "Remarks", type: "textarea", value: k.remarks },
           ]} />
         )}
-        {["submitted", "under_review", "approved", "partially_received"].includes(k.stage) && (
+        {finance && ["submitted", "under_review", "approved", "partially_received"].includes(k.stage) && (
           <TxnDialog o={d.o} label="Record money received" title="College money received" types={["college_receipt"]} preset={{ claim_id: k.id }} className="btn btn-primary" />
         )}
       </PageHeader>
-      <Stats items={[
+      {/* a claim covers several people's purchases: a member sees its stage and their own part, not the totals */}
+      {all && <Stats items={[
         { label: "Claimed", value: money(k.claimed) },
         { label: "Approved", value: k.approved_paise === null ? "—" : money(k.approved_paise) },
         { label: "Received", value: money(k.received) },
         { label: "Pending from college", value: k.stage === "rejected" ? "—" : money(target - k.received) },
         { label: "Held, not yet distributed", value: money(k.held), warn: k.held > 0 },
-      ]} />
+      ]} />}
       <Panel title="Details">
         {/* receipt details come from ledger rows, which only finance can read in full */}
         <Details rows={[["Submitted", fmtDate(k.submitted_on)], ["Approved on", fmtDate(k.approved_on)], ["College reference", k.college_ref],
-          ...(c.can("finance.view") ? [["Last receipt", fmtDate(d.txns.filter((t) => t.type === "college_receipt" && !t.reversed).at(-1)?.occurred_at)],
-            ["Money received by", d.receivers.map((r: any) => r.full_name).join(", ")]] as [string, React.ReactNode][] : []), ["Remarks", k.remarks]]} />
+          ...(all ? [["Last receipt", fmtDate(d.txns.filter((t) => t.type === "college_receipt" && !t.reversed).at(-1)?.occurred_at)],
+            ["Money received by", d.receivers.map((r: any) => r.full_name).join(", ")]] as [string, React.ReactNode][] : []), ...(all ? [["Remarks", k.remarks]] as [string, React.ReactNode][] : [])]} />
       </Panel>
-      <Panel title="Purchases in this claim">
+      <Panel title={all ? "Purchases in this claim" : "Your purchases in this claim"}>
         <Table rows={d.purchases} cols={[
           { h: "Purchase", cell: (r: any) => <Link className="link" href={`/purchases/${r.id}`}>{r.po_no}</Link> },
           { h: "Date", cell: (r: any) => fmtDate(r.purchase_date) },
@@ -99,10 +100,10 @@ export default async function Claim({ params }: { params: Promise<{ id: string }
         </Panel>
       )}
 
-      <Panel title="Money in and out on this claim"><TxnTable rows={d.txns} empty="Nothing received yet." /></Panel>
-      <Panel title="Supporting documents" actions={finance && <Uploader entity="claim" entityId={k.id} categories={[["reimbursement", "Reimbursement document"]]} />}>
+      <Panel title={all ? "Money in and out on this claim" : "Paid back to you from this claim"}><TxnTable rows={d.txns} empty="Nothing received yet." /></Panel>
+      {all && <Panel title="Supporting documents" actions={finance && <Uploader entity="claim" entityId={k.id} categories={[["reimbursement", "Reimbursement document"]]} />}>
         <Attachments items={d.files} removable={finance} />
-      </Panel>
+      </Panel>}
     </>
   );
 }
