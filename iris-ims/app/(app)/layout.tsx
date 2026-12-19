@@ -16,7 +16,6 @@ export default async function AppLayout({
   return (
     <Shell
       org={s?.org_name ?? "IRIS"}
-      logoText={s?.logo_text ?? "IR"}
       logo={s?.logo_data ?? null}
       user={c.me.full_name}
       roles={roles ?? "No role"}

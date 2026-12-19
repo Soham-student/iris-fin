@@ -1,16 +1,18 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   Banknote,
+  ChevronDown,
   ChevronRight,
   Boxes,
   FileText,
   FolderKanban,
   HandCoins,
   LayoutDashboard,
+  LogOut,
   ListTree,
   Menu,
   Moon,
@@ -20,6 +22,7 @@ import {
   Settings,
   Store,
   Sun,
+  UserRound,
   Users,
   Wallet,
 } from "lucide-react";
@@ -49,6 +52,51 @@ const write = (k: string, v: string) => {
   } catch {}
 };
 
+/** The signed-in person: opens a small menu with their profile (Settings) and sign out. */
+function ProfileMenu({ user, roles }: { user: string; roles: string }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    addEventListener("mousedown", away);
+    addEventListener("keydown", esc);
+    return () => { removeEventListener("mousedown", away); removeEventListener("keydown", esc); };
+  }, [open]);
+  const initials = user.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const item = "flex h-9 w-full items-center gap-2.5 px-3 text-left hover:bg-hover";
+  return (
+    <div ref={box} className='relative'>
+      <button
+        type='button'
+        aria-haspopup='menu'
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className='flex items-center gap-2 rounded-md py-1 pl-1 pr-2 transition-colors hover:bg-hover'>
+        <span className='grid size-8 place-items-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent'>{initials}</span>
+        <span className='hidden min-w-0 text-left leading-tight sm:block'>
+          <span className='block max-w-40 truncate font-medium'>{user}</span>
+          <span className='block max-w-40 truncate text-[11.5px] text-muted'>{roles}</span>
+        </span>
+        <ChevronDown size={14} className='text-muted' />
+      </button>
+      {open && (
+        <div role='menu' className='absolute right-0 top-full z-40 mt-1 w-52 overflow-hidden rounded-md border border-line-strong bg-panel py-1 shadow-[0_8px_24px_-8px_rgb(10_20_35/0.3)]'>
+          <Link role='menuitem' href='/settings?tab=account' className={item} onClick={() => setOpen(false)}>
+            <UserRound size={15} className='text-muted' /> My profile
+          </Link>
+          <div className='border-t border-line [&_form]:w-full'>
+            <ActionButton action='logout' className={`${item} text-[var(--bad)]`}>
+              <LogOut size={15} /> Sign out
+            </ActionButton>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const crumbOf = (path: string) => {
   const hit = ALL.filter(([h]) => (h === "/" ? path === "/" : path.startsWith(h))).sort((a, b) => b[0].length - a[0].length)[0];
   const rest = hit && hit[0] !== "/" ? path.slice(hit[0].length).split("/").filter(Boolean) : [];
@@ -58,7 +106,6 @@ const crumbOf = (path: string) => {
 
 export function Shell({
   org,
-  logoText,
   logo,
   user,
   roles,
@@ -68,7 +115,6 @@ export function Shell({
   children,
 }: {
   org: string;
-  logoText: string;
   logo: string | null;
   user: string;
   roles: string;
@@ -115,12 +161,14 @@ export function Shell({
           {logo ? (
             <img src={logo} alt='' className='size-8 rounded bg-white object-contain p-0.5' />
           ) : (
-            <span className='grid size-8 shrink-0 place-items-center rounded bg-white text-[12px] font-bold text-[#0f2540]'>
-              {logoText}
-            </span>
+            collapsed && (
+              <span className='hidden w-full text-center text-[17px] font-extrabold text-white md:block' aria-hidden>
+                {org.slice(0, 1).toUpperCase()}
+              </span>
+            )
           )}
           <span className={`min-w-0 leading-tight ${collapsed ? "md:hidden" : ""}`}>
-            <span className='block truncate font-semibold text-white'>{org}</span>
+            <span className='block truncate text-[15px] font-extrabold uppercase tracking-wide text-white'>{org}</span>
             <span className='block truncate text-[11.5px]'>Management System</span>
           </span>
         </div>
@@ -193,11 +241,7 @@ export function Shell({
               aria-label='Toggle light or dark mode'>
               {dark ? <Sun size={14} /> : <Moon size={14} />}
             </button>
-            <Link href='/settings' className='hidden min-w-0 text-right leading-tight sm:block'>
-              <span className='block max-w-48 truncate font-medium'>{user}</span>
-              <span className='block max-w-48 truncate text-[11.5px] text-muted'>{roles}</span>
-            </Link>
-            <ActionButton action='logout'>Sign out</ActionButton>
+            <ProfileMenu user={user} roles={roles} />
           </div>
         </header>
         {demo && (
