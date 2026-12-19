@@ -276,6 +276,44 @@ test("year report splits on Indian dates, carries balances forward and is for fi
   await assert.rejects(as("a", "select * from ims.year_report(4)"), /permission|allowed/i);
 });
 
+test("a claim can be made for a purchase nobody has paid yet, but nobody is repaid from it", async () => {
+  const po = await newPurchase(1000); // approved, no payment recorded
+  const id = (await as("treasurer", "select ims.save_claim($1) id", [JSON.stringify({ purchases: [{ purchase_id: po }] })]))[0].id;
+  const [row] = await sys("select claimed from ims.claim_stats($1)", [id]);
+  assert.equal(Number(row.claimed), 100000);
+  await assert.rejects(as("treasurer", "select ims.save_claim($1)", [JSON.stringify({ purchases: [{ purchase_id: po }] })]), /already fully claimed/);
+  for (const stage of ["submitted", "approved"]) await as("treasurer", "select ims.set_claim_stage($1)", [JSON.stringify({ id, stage })]);
+  await receive(id, 1000);
+  assert.deepEqual(await suggest(id), []); // nobody paid, so nobody is owed yet
+  await advance("a", po, 1000);
+  assert.equal((await suggest(id)).reduce((n, r) => n + Number(r.suggested), 0), 100000);
+});
+
+test("deleting a member: only without history, never yourself or the last administrator, only with permission", async () => {
+  const clean = (await sys("insert into ims.members(full_name) values ('No History') returning id"))[0].id;
+  await assert.rejects(as("a", "select ims.delete_member($1)", [clean]), /permission|allowed/i);
+  assert.equal((await as("admin", "select ims.delete_member($1) u", [clean]))[0].u, null);
+  assert.equal((await sys("select count(*)::int n from ims.members where id=$1", [clean]))[0].n, 0);
+
+  const withHistory = M.f; // gets a record, then cannot be deleted
+  const po = await newPurchase(100);
+  await advance("f", po, 100);
+  await assert.rejects(as("admin", "select ims.delete_member($1)", [withHistory.id]), /Archived instead/);
+  assert.equal((await sys("select count(*)::int n from ims.members where id=$1", [withHistory.id]))[0].n, 1);
+
+  await assert.rejects(as("admin", "select ims.delete_member($1)", [M.admin.id]), /your own account/);
+  await assert.rejects(as("treasurer", "select ims.delete_member($1)", [M.admin.id]), /permission|allowed|administrator/i);
+
+  // a second administrator can be deleted by the first
+  const uid = (await sys("insert into auth.users(email) values ('admin2@test.local') returning id"))[0].id;
+  const two = (await sys("insert into ims.members(full_name, auth_user_id) values ('Second Admin', $1) returning id", [uid]))[0].id;
+  await sys("insert into ims.member_roles select $1, id from ims.roles where name='Administrator'", [two]);
+  M.admin2 = { uid, id: two };
+  await assert.rejects(as("admin2", "select ims.delete_member($1)", [two]), /your own account/);
+  assert.equal((await as("admin", "select ims.delete_member($1) u", [two]))[0].u, uid);
+  await sys("delete from auth.users where id=$1", [uid]);
+});
+
 test("demo data loads, reconciles and can be removed", async () => {
   execFileSync("bash", ["tests/reset-db.sh", "ims_demo"], { stdio: "pipe" });
   const c = new pg.Client({ connectionString: `${ADMIN}/ims_demo` });

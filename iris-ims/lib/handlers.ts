@@ -113,6 +113,22 @@ async function createLogin(s: Session, memberId: string, email: string) {
   return pw;
 }
 
+/** Creates the login and emails the person a link to choose their own password. Nothing is created if the email cannot be sent. */
+async function sendInvite(s: Session, memberId: string, email: string) {
+  const admin = adminClient();
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
+    redirectTo: `${process.env.APP_URL}/auth/confirm`,
+  });
+  if (error || !data.user)
+    throw new Error(error?.message ?? "Could not send the invitation.");
+  try {
+    await db(s, (q) => q("select ims.link_login($1,$2)", [memberId, data.user.id]));
+  } catch (e) {
+    await admin.auth.admin.deleteUser(data.user.id);
+    throw e;
+  }
+}
+
 const txnPayload = (f: FormData, s: Session) => {
   const type = req(f, "type");
   const own = type === "advance" || type === "fund_deposit";
@@ -413,7 +429,16 @@ export const handlers: Record<string, Handler> = {
       }
       return id;
     });
-    return str(f, "id") ? undefined : { redirect: `/members/${id}` };
+    if (existing) return undefined;
+    const email = str(f, "email")?.toLowerCase();
+    if (!email) return { redirect: `/members/${id}` };
+    try {
+      await sendInvite(s, id, email);
+      return { redirect: `/members/${id}?notice=invited` };
+    } catch (e: any) {
+      // the member is saved either way; the person adding them can retry from the profile
+      return { redirect: `/members/${id}?notice=invite_failed&why=${encodeURIComponent(String(e?.message ?? "").slice(0, 200))}` };
+    }
   },
   async memberRoles(f, s) {
     const id = req(f, "member_id");
@@ -475,19 +500,29 @@ export const handlers: Record<string, Handler> = {
     const m = await loginTarget(s, id);
     if (!m.email) throw new Error("Add an email address to this member first.");
     if (m.auth_user_id) throw new Error("This member already has a login.");
-    const admin = adminClient();
-    const { data, error } = await admin.auth.admin.inviteUserByEmail(m.email, {
+    await sendInvite(s, id, m.email);
+    return { message: `Set-password email sent to ${m.email}` };
+  },
+  async resetByEmail(f, s) {
+    const m = await loginTarget(s, req(f, "member_id"));
+    if (!m.email) throw new Error("Add an email address to this member first.");
+    if (!m.auth_user_id) throw new Error("This member has no login yet. Send the set-password email instead.");
+    const { error } = await adminClient().auth.resetPasswordForEmail(m.email, {
       redirectTo: `${process.env.APP_URL}/auth/confirm`,
     });
-    if (error || !data.user)
-      throw new Error(error?.message ?? "Could not send the invitation.");
-    try {
-      await db(s, (q) => q("select ims.link_login($1,$2)", [id, data.user.id]));
-    } catch (e) {
-      await admin.auth.admin.deleteUser(data.user.id);
-      throw e;
+    if (error) throw new Error(error.message);
+    return { message: `Password reset email sent to ${m.email}` };
+  },
+  async deleteMember(f, s) {
+    must(s, "members.manage");
+    const id = req(f, "member_id");
+    const [r] = await db(s, (q) => q("select ims.delete_member($1) as u", [id]));
+    if (r.u) {
+      const { error } = await adminClient().auth.admin.deleteUser(r.u);
+      if (error && !/not.?found/i.test(error.message))
+        return { redirect: "/members?notice=login_left" };
     }
-    return { message: `Invitation sent to ${m.email}` };
+    return { redirect: "/members?notice=deleted" };
   },
   async changePassword(f) {
     const pw = req(f, "password");

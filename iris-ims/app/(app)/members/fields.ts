@@ -26,7 +26,7 @@ export const memberFields = (
     label: "Email",
     type: "email",
     value: v.email,
-    hint: "Used for the login",
+    hint: v.id ? "Used for the login" : "A new member is emailed a link to set their password",
   },
   { name: "phone", label: "Phone", value: v.phone },
   { name: "roll_no", label: "College roll number", value: v.roll_no },

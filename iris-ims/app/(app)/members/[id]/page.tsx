@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ctx } from "@/lib/auth";
-import { PageHeader, Panel, Stats, Table, Badge, Details, Pager, type Search } from "@/components/ui";
+import { Notice, PageHeader, Panel, Stats, Table, Badge, Details, Pager, type Search } from "@/components/ui";
 import { FormDialog, ActionButton } from "@/components/form";
 import { Uploader } from "@/components/attachments";
 import { TxnTable, TxnFilters } from "@/components/txn";
@@ -35,6 +35,7 @@ export default async function Member({ params, searchParams }: { params: Promise
       projects: await options.projects(q),
       roles: await q("select r.id, r.name, exists(select 1 from ims.member_roles mr where mr.role_id=r.id and mr.member_id=$1) as has from ims.roles r order by r.name", [m.id]),
       teams: (await q("select team_id from ims.member_teams where member_id=$1", [m.id])).map((r) => r.team_id),
+      elevated: (await q("select ims.is_elevated($1) as e", [m.id]))[0].e as boolean,
     };
   });
   if (!d) notFound();
@@ -65,7 +66,15 @@ export default async function Member({ params, searchParams }: { params: Promise
           <ActionButton action="createLogin" hidden={{ member_id: m.id }} confirm={m.auth_user_id ? "Set a new temporary password for this member?" : "Create a login for this member?"}>
             {m.auth_user_id ? "Reset password" : "Create login"}
           </ActionButton>
-          <ActionButton action="inviteMember" hidden={{ member_id: m.id }} done={!!m.auth_user_id}>Email invite</ActionButton>
+          {m.auth_user_id
+            ? <ActionButton action="resetByEmail" hidden={{ member_id: m.id }} confirm="Email this member a link to choose a new password?">Email password reset</ActionButton>
+            : <ActionButton action="inviteMember" hidden={{ member_id: m.id }}>Send set-password email</ActionButton>}
+          {!own && (!d.elevated || c.can("roles.manage")) && (
+            <ActionButton action="deleteMember" hidden={{ member_id: m.id }} className="btn text-red-600"
+              confirm={`Permanently delete ${m.full_name}? This cannot be undone. A member who has purchases, payments, stock or documents on record cannot be deleted: archive them instead.`}>
+              Delete
+            </ActionButton>
+          )}
         </>}
         {c.can("roles.manage") && (
           <FormDialog label="Permissions" title="Roles held" action="memberRoles" hidden={{ member_id: m.id }}>
@@ -73,6 +82,7 @@ export default async function Member({ params, searchParams }: { params: Promise
           </FormDialog>
         )}
       </PageHeader>
+      <Notice search={s} />
 
       <Stats items={[
         { label: "Total personal advances", value: val(t?.contributed), note: t?.unverified ? `${money(t.unverified)} paid but unverified` : undefined },

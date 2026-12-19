@@ -54,9 +54,10 @@ export default async function Reimbursements({
             submit='Create claim'
             wide>
             <p className='text-muted'>
-              Select at least one purchase to include in this claim. Purchases
-              Choose the purchase or purchases to include. You can create a
-              claim before recording the payment.
+              Tick the purchases to include, and leave the amount blank to
+              claim what is left of each. A purchase does not need a payment
+              recorded first. Members can only be repaid once their payments
+              are recorded and verified.
             </p>
             {d.open.length ? (
               d.open.map((p: any) => (

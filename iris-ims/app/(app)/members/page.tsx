@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ctx } from "@/lib/auth";
 import {
+  Notice,
   PageHeader,
   Panel,
   Table,
@@ -71,6 +72,7 @@ export default async function Members({
           </>
         )}
       </PageHeader>
+      <Notice search={s} />
       <Panel>
         <div className='flex flex-wrap gap-2 border-b border-line p-2'>
           <SearchBox placeholder='Search name or member ID' />

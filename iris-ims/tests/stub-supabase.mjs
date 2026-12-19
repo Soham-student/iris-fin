@@ -50,11 +50,17 @@ const server = createServer(async (req, res) => {
       return send(200, user(row));
     }
     if (path === "/auth/v1/logout") { sessions.delete(bearer); return send(204, {}); }
+    if (path === "/auth/v1/recover") {
+      // no email is sent; tests read the one-time link from the log
+      const { email } = json(); const r = (await db.query("select id from auth.users where email=$1", [email])).rows[0];
+      if (r) console.log(`mail recovery ${email} token recovery-${r.id}`);
+      return send(200, {});
+    }
     if (path === "/auth/v1/verify") {
       // No email is sent here. The one-time token for an invited user is "invite-<user id>" and works once.
       const { token_hash = "" } = json();
-      const row = token_hash.startsWith("invite-") ? await byId(token_hash.slice(7)) : null;
-      if (!row || row.password !== null) return send(403, { code: "otp_expired", msg: "Token has expired or is invalid" });
+      const row = /^(invite|recovery)-/.test(token_hash) ? await byId(token_hash.replace(/^\w+-/, "")) : null;
+      if (!row || (token_hash.startsWith("invite-") && row.password !== null)) return send(403, { code: "otp_expired", msg: "Token has expired or is invalid" });
       return send(200, session(row));
     }
     if (path.startsWith("/auth/v1/admin/users") || path === "/auth/v1/invite") {
@@ -64,6 +70,7 @@ const server = createServer(async (req, res) => {
       if (req.method === "POST") {
         const { email, password } = json();
         const r = await db.query("insert into auth.users(email,password) values ($1,$2) on conflict (email) do nothing returning *", [email, password ?? null]);
+        if (path === "/auth/v1/invite" && r.rows[0]) console.log(`mail invite ${email} token invite-${r.rows[0].id}`);
         return r.rows[0] ? send(200, user(r.rows[0])) : send(422, { msg: "A user with this email address has already been registered" });
       }
       if (req.method === "PUT") { await db.query("update auth.users set password=$2 where id=$1", [id, json().password]); return send(200, user(await byId(id))); }

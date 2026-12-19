@@ -109,11 +109,20 @@ Add a member on the **Members** page, with an email address. New members start a
 
 - **Create login** (member's page) shows a temporary password once. Give it to them and ask them to change it.
 - **Create missing logins** (Members page) does the same for everyone who has none.
-- **Email invite** sends a link. This needs:
+- Adding a member **with an email address** automatically emails them a link to set their password. The
+  member's page also has **Send set-password email** (no login yet) or **Email password reset** (has a login).
+  Emails need:
   - your own SMTP service (Authentication → Email → SMTP). Supabase's built-in mailer is for testing and will not
     reach ordinary members;
   - the **Invite user** email template changed so its link is
-    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite`.
+    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite`;
+  - the **Reset password** template changed the same way, with `&type=recovery`.
+
+- **Delete** (member's page, administrators) removes a member who has no purchases, payments, stock or documents
+  on record, together with their login. You cannot delete yourself or the last administrator. Members with
+  history must be set to *Archived* instead, so financial records are never lost.
+
+  Migrations 0009 (claims before payment) and 0010 (delete member) must be applied: `npm run db:migrate`.
 
   Some mail scanners open links before the person does, which uses them up. If that happens, use a temporary
   password instead.

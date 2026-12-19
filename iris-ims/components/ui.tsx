@@ -132,3 +132,22 @@ export function Details({ rows }: { rows: [string, React.ReactNode][] }) {
     </dl>
   );
 }
+
+const NOTICES: Record<string, [string, string]> = {
+  invited: ["ok", "Member added. An email with a link to set their password has been sent."],
+  invite_failed: ["warn", "Member added, but the set-password email could not be sent."],
+  deleted: ["ok", "Member deleted."],
+  login_left: ["warn", "Member deleted, but their login could not be removed. Delete it in Supabase → Authentication → Users."],
+};
+/** One-off message after a redirect, chosen from a fixed list so a crafted address cannot show arbitrary text. */
+export function Notice({ search }: { search: Search }) {
+  const n = NOTICES[search.notice ?? ""];
+  if (!n) return null;
+  const tone = n[0] === "ok" ? "border-emerald-500/40 bg-emerald-500/10" : "border-amber-500/50 bg-amber-500/10";
+  return (
+    <p role="status" className={`mb-3 rounded-md border px-3 py-2 text-[13px] ${tone}`}>
+      {n[1]}
+      {search.notice === "invite_failed" && search.why ? <span className="block text-muted">{search.why.slice(0, 200)} Use “Send set-password email” below to try again.</span> : null}
+    </p>
+  );
+}
