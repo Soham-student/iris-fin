@@ -86,7 +86,11 @@ Open http://localhost:3000 and sign in with the account from step 5.
 3. Deploy. Then set `APP_URL` to the real address (no trailing slash) and redeploy.
 4. `vercel.json` places the server in Mumbai (`bom1`). If your Supabase project is elsewhere, change it to the
    matching region: a server far from its database makes every page slow.
-5. In Supabase → Authentication → URL Configuration, set **Site URL** to the same address.
+5. In Supabase → Authentication → URL Configuration, set **Site URL** to the same address, and add
+   `<address>/auth/confirm` and `<address>/auth/callback` under **Redirect URLs**.
+6. `APP_URL` must be the real public address, **not** a `*.vercel.app` preview address. If invitation links open a
+   Vercel sign-in page, either `APP_URL`/Site URL still points at such an address, or Vercel's *Deployment
+   Protection* is on for it: turn it off for the production domain.
 
 To update later: take a backup, run `npm run db:migrate`, then deploy. Schema changes go in a **new** numbered
 file in `supabase/migrations`. Never edit one that has already been applied.
@@ -127,7 +131,15 @@ Add a member on the **Members** page, with an email address. New members start a
   Some mail scanners open links before the person does, which uses them up. If that happens, use a temporary
   password instead.
 
-There is no "forgot password" link: an administrator uses **Reset password** on the member's page.
+People can also use **Forgot password?** on the sign-in page. The email link opens `/auth/confirm` (one button, so mail
+scanners cannot use the link up) and then `/set-password`.
+
+**Sign in with Google** works only for members who already have a login, with the same email address (sign-ups
+stay off). One-time setup: create an OAuth client in Google Cloud (authorised redirect URI:
+`https://<project>.supabase.co/auth/v1/callback`), enable the Google provider in Supabase → Authentication →
+Providers. After deploying, test it with a member who has a login and one who does not: whether Supabase links a
+Google identity to an existing user while sign-ups are off has not been confirmed. If it is refused, the sign-in
+page says so and the password still works.
 
 When someone leaves, set their status to *Graduated*, *Alumni*, *Inactive* or *Archived*. Their history, proofs and
 balances stay, and they can no longer use the app.
@@ -142,10 +154,14 @@ Members can hold several. Edit them, and purchase approval limits, under Setting
 | Treasurer | See and record money, verify payments, reimbursements, approve purchases up to ₹5,000 |
 | Procurement Manager | Purchases, suppliers, invoices |
 | Inventory Manager | Stock, deliveries, bill of materials |
-| General Member | Request purchases, record own payments and upload proofs, see club summaries and inventory |
+| General Member | **Read-only**, except recording their own payments and uploading proofs. See club summaries and inventory |
 | Project Lead | Projects and bill of materials |
 | Auditor | Read-only view of money, documents and the activity log |
 | Faculty Coordinator | Read-only view of money and the activity log |
+
+Requesting a purchase needs the separate *Request purchases* permission (Settings → Roles): give it to a role if some
+members should raise requests. Borrowing tools, BOM edits and project edits need *Manage stock*, *Edit any BOM* and
+*Manage projects*.
 
 Two club policies are switches under Settings → Organisation: whether members see each other's contribution totals
 (on) and whether every member may open payment screenshots (off).

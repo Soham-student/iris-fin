@@ -21,9 +21,11 @@ export default async function Overview() {
   return (
     <>
       <PageHeader title='Overview' sub='Calculated live from club records'>
-        <Link className='btn btn-primary' href='/purchases/new'>
-          Add purchase
-        </Link>
+        {c.canRequest() && (
+          <Link className='btn btn-primary' href='/purchases/new'>
+            Add purchase
+          </Link>
+        )}
         <TxnDialog
           o={o}
           label='Record payment'

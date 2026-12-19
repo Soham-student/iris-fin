@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T00:00:00Z",
+  "title": "Design System: IRIS Management System",
+  "extensions": {
+    "colorMeta": {
+      "ink-blue": { "role": "primary", "displayName": "Ink Blue", "canonical": "#1d4ed8", "dark": "#6b9bff", "tonalRamp": ["#0b1f5c", "#12338f", "#1d4ed8", "#3b69e6", "#6b9bff", "#a9c1fb", "#d3e0fd", "#e6edfd"] },
+      "navy-sidebar": { "role": "neutral", "displayName": "Navy Sidebar", "canonical": "#0f2540", "dark": "#09101a", "tonalRamp": ["#09101a", "#0f2540", "#183253", "#1d3858", "#4a6283", "#8fa1b8", "#b9c8dc", "#e1e8f1"] },
+      "paper-grey": { "role": "neutral", "displayName": "Paper Grey", "canonical": "#f2f4f8", "dark": "#0c121b", "tonalRamp": ["#121c2b", "#566376", "#8793a5", "#c3cbd7", "#dde2ea", "#eef1f6", "#f2f4f8", "#ffffff"] },
+      "ok": { "role": "status", "displayName": "Ledger Green", "canonical": "#0f7a4a", "dark": "#4cc58a", "wash": "#e3f4ea", "darkWash": "#12301f" },
+      "warn": { "role": "status", "displayName": "Ledger Amber", "canonical": "#a15c00", "dark": "#e6a73c", "wash": "#fdf0d9", "darkWash": "#36280e" },
+      "bad": { "role": "status", "displayName": "Ledger Red", "canonical": "#b42318", "dark": "#ff8277", "wash": "#fce8e6", "darkWash": "#3a1815" }
+    },
+    "typographyMeta": {
+      "title": { "displayName": "Page title", "purpose": "One h1 per page header." },
+      "figure": { "displayName": "Figure", "purpose": "Headline value in a stats cell." },
+      "body": { "displayName": "Body", "purpose": "All data; tabular numerals on." },
+      "label": { "displayName": "Label", "purpose": "Field labels, table headings, chips." }
+    },
+    "shadows": [
+      { "name": "dialog", "value": "0 12px 32px -8px rgb(10 20 35 / .35)", "purpose": "Only floating element; modal dialog over a 55% navy-black backdrop." },
+      { "name": "focus-ring", "value": "2px solid var(--accent), offset 2px; inputs add ring 2px accent at 45%", "purpose": "Keyboard focus." }
+    ],
+    "motion": [
+      { "name": "state", "value": "150ms colors (100ms table rows); sidebar width/transform 200ms", "purpose": "Hover and collapse. Reduced-motion collapses all durations to 0.01ms." }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "768px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default 32px action; primary variant is the single ink-blue action.",
+      "html": "<button class=\"ds-btn\">Export</button> <button class=\"ds-btn ds-btn-primary\">Record payment</button> <button class=\"ds-btn ds-btn-danger\">Reverse</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;height:32px;padding:0 12px;border:1px solid var(--line-strong,#c3cbd7);border-radius:5px;background:var(--panel,#fff);color:var(--text,#121c2b);font:500 12.5px 'Inter Variable',system-ui,sans-serif;cursor:pointer;transition:background-color .15s}.ds-btn:hover{background:var(--hover,#eef1f6)}.ds-btn:focus-visible{outline:2px solid var(--accent,#1d4ed8);outline-offset:2px}.ds-btn-primary{background:var(--accent,#1d4ed8);border-color:var(--accent,#1d4ed8);color:var(--accent-text,#fff)}.ds-btn-primary:hover{background:var(--accent,#1d4ed8);filter:brightness(1.1)}.ds-btn-danger{color:var(--bad,#b42318)}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "32px field with muted label above; ink-blue focus ring.",
+      "html": "<label class=\"ds-field\">Amount<input class=\"ds-input\" placeholder=\"₹ 0.00\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:4px;font:500 12px 'Inter Variable',system-ui,sans-serif;color:var(--muted,#566376)}.ds-input{height:32px;border:1px solid var(--line-strong,#c3cbd7);border-radius:5px;background:var(--panel,#fff);padding:0 10px;font:400 13px 'Inter Variable',system-ui,sans-serif;color:var(--text,#121c2b);outline:none;transition:border-color .15s}.ds-input:focus{border-color:var(--accent,#1d4ed8);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#1d4ed8) 45%,transparent)}"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "chip-ok",
+      "description": "Tinted status pair; text on its own wash.",
+      "html": "<span class=\"ds-chip ds-ok\">Verified</span> <span class=\"ds-chip ds-warn\">Pending</span> <span class=\"ds-chip ds-bad\">Rejected</span> <span class=\"ds-chip ds-info\">Ordered</span> <span class=\"ds-chip ds-idle\">Requested</span>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;padding:1px 6px;border-radius:4px;font:500 12px 'Inter Variable',system-ui,sans-serif;white-space:nowrap}.ds-ok{background:var(--ok-soft,#e3f4ea);color:var(--ok,#0f7a4a)}.ds-warn{background:var(--warn-soft,#fdf0d9);color:var(--warn,#a15c00)}.ds-bad{background:var(--bad-soft,#fce8e6);color:var(--bad,#b42318)}.ds-info{background:var(--info-soft,#e6edfd);color:var(--info,#1d4ed8)}.ds-idle{background:var(--idle-soft,#eceff4);color:var(--muted,#566376)}"
+    },
+    {
+      "name": "Panel with Table",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Ruled white sheet with grey header band, sticky-style table head, right-aligned figures.",
+      "html": "<section class=\"ds-panel\"><header class=\"ds-head\"><h2>Recent payments</h2></header><table class=\"ds-tbl\"><thead><tr><th>Member</th><th class=\"n\">Amount</th></tr></thead><tbody><tr><td>A. Rao</td><td class=\"n\">₹ 1,250.00</td></tr><tr><td>S. Iyer</td><td class=\"n\">₹ 840.00</td></tr></tbody></table></section>",
+      "css": ".ds-panel{background:var(--panel,#fff);border:1px solid var(--line,#dde2ea);border-radius:6px;font:400 13px 'Inter Variable',system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--text,#121c2b)}.ds-head{padding:8px 12px;background:var(--panel-head,#f7f8fb);border-bottom:1px solid var(--line,#dde2ea);border-radius:6px 6px 0 0}.ds-head h2{margin:0;font-size:13px;font-weight:600}.ds-tbl{width:100%;border-collapse:collapse;text-align:left}.ds-tbl th{padding:8px 12px;background:var(--panel-head,#f7f8fb);border-bottom:1px solid var(--line-strong,#c3cbd7);font-size:12px;font-weight:500;color:var(--muted,#566376)}.ds-tbl td{padding:8px 12px;border-bottom:1px solid var(--line,#dde2ea)}.ds-tbl tr:last-child td{border-bottom:0}.ds-tbl tbody tr:hover{background:var(--hover,#eef1f6)}.n{text-align:right;white-space:nowrap}"
+    },
+    {
+      "name": "Stats Strip",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Hairline-gridded key figures at the top of a page.",
+      "html": "<div class=\"ds-stats\"><div><span>Fund balance</span><b>₹ 48,200.00</b></div><div><span>Owed to members</span><b class=\"w\">₹ 6,430.00</b></div><div><span>Open purchases</span><b>12</b></div></div>",
+      "css": ".ds-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line,#dde2ea);border:1px solid var(--line,#dde2ea);border-radius:6px;overflow:hidden;font-family:'Inter Variable',system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-stats div{background:var(--panel,#fff);padding:10px 12px}.ds-stats span{display:block;font-size:12px;color:var(--muted,#566376)}.ds-stats b{font-size:18px;font-weight:600;color:var(--text,#121c2b)}.ds-stats .w{color:var(--warn,#a15c00)}"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Grouped navy rail; active row has navy-hover fill and white text.",
+      "html": "<nav class=\"ds-side\"><div class=\"g\">Finance</div><a class=\"on\" href=\"#\">Financial Ledger</a><a href=\"#\">Reimbursements</a><a href=\"#\">Common Fund</a></nav>",
+      "css": ".ds-side{width:224px;padding:8px;background:var(--side,#0f2540);color:var(--side-text,#b9c8dc);font:400 13px 'Inter Variable',system-ui,sans-serif}.ds-side .g{padding:6px 8px 2px;font-size:11.5px;font-weight:500;opacity:.7}.ds-side a{display:flex;align-items:center;height:30px;padding:0 8px;border-radius:5px;color:inherit;text-decoration:none;transition:background-color .15s}.ds-side a:hover{background:var(--side-hover,#183253);color:#fff}.ds-side a.on{background:var(--side-hover,#183253);color:#fff;font-weight:500}.ds-side a:focus-visible{outline:2px solid #fff;outline-offset:-2px}"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "panel",
+      "description": "Underline tabs on a hairline; active has a 2px ink-blue underline.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"on\" href=\"#\">Overview</a><a href=\"#\">Payments</a><a href=\"#\">Shares</a></nav>",
+      "css": ".ds-tabs{display:flex;gap:16px;border-bottom:1px solid var(--line,#dde2ea);font:400 13px 'Inter Variable',system-ui,sans-serif}.ds-tabs a{margin-bottom:-1px;padding:8px 2px;border-bottom:2px solid transparent;color:var(--muted,#566376);text-decoration:none}.ds-tabs a:hover{color:var(--text,#121c2b)}.ds-tabs a.on{border-color:var(--accent,#1d4ed8);color:var(--text,#121c2b);font-weight:500}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Ledger Statement",
+    "overview": "The product is a record, so the screen reads like a printed account statement: a cool paper-grey workspace, white sheets ruled with hairlines, figures in aligned columns, and a single ink-blue used for the one thing to act on. Density is high and deliberate: 13px body text, 32px controls, 30px nav rows. Structure comes from rules and tint, not decoration; light and dark themes are both first-class.",
+    "keyCharacteristics": [
+      "Cool paper-grey page, white ruled sheets, navy grouped sidebar.",
+      "One accent, ink-blue, for primary action, focus, selection and the current tab.",
+      "Status always legible as a tinted chip.",
+      "Tabular figures everywhere; money and counts are right-aligned.",
+      "Read-only is a normal state, not a broken screen."
+    ],
+    "rules": [
+      { "name": "The One Ink Rule", "body": "Ink-blue is the only accent. Everything else that carries meaning is a status pair, and a status colour never decorates.", "section": "colors" },
+      { "name": "The Wash Pair Rule", "body": "Every status colour is used as text on its own wash, never as a solid fill.", "section": "colors" },
+      { "name": "The Two-Theme Rule", "body": "Every colour is a CSS variable with a dark counterpart. New surfaces use the variables.", "section": "colors" },
+      { "name": "The Tabular Rule", "body": "Tabular numerals are set on body, so every figure aligns; money and count columns are right-aligned.", "section": "typography" },
+      { "name": "The Sentence-Case Rule", "body": "Headings, labels, group names and headers are sentence case at their normal size. No letterspaced uppercase labels.", "section": "typography" },
+      { "name": "The Flat Sheet Rule", "body": "Panels, stats and tables have no shadow at rest or on hover; only dialogs float.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use the variable colours so both themes work.",
+      "Do build pages from PageHeader, Panel, Stats, Table, Pager, Tabs and Details before inventing structure.",
+      "Do right-align money and counts and show every figure with tabular numerals and Indian digit grouping.",
+      "Do show status as a chip with the wash pair; show what remains owed next to what was paid.",
+      "Do hide or disable actions a role cannot take and show the Read-only chip instead of an error.",
+      "Do keep controls at 32px (24px small) and keep the 4/8/12/16 rhythm.",
+      "Do keep a visible 2px focus outline and give icon-only buttons an aria-label."
+    ],
+    "donts": [
+      "Don't add a second accent colour or use a status colour as decoration.",
+      "Don't use solid saturated status fills, gradients, glass or decorative shadows on sheets.",
+      "Don't put cards inside cards; panels stack, they do not nest.",
+      "Don't use a second typeface or letterspaced uppercase section labels.",
+      "Don't hard-code hex values in components when a variable exists.",
+      "Don't record a state with colour alone; pair it with a word."
+    ]
+  }
+}

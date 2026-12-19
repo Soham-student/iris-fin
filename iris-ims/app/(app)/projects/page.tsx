@@ -32,7 +32,7 @@ export default async function Projects({ searchParams }: { searchParams: Promise
           { h: "Status", cell: (r: any) => <Badge value={r.status} /> },
           { h: "Deadline", cell: (r: any) => fmtDate(r.deadline) },
           { h: "Budget", num: true, cell: (r: any) => money(r.budget_paise) },
-          { h: "Spent", num: true, cell: (r: any) => <span className={r.budget_paise && r.spent > r.budget_paise ? "text-red-600" : ""}>{money(r.spent)}</span> },
+          { h: "Spent", num: true, cell: (r: any) => <span className={r.budget_paise && r.spent > r.budget_paise ? "text-[var(--bad)]" : ""}>{money(r.spent)}</span> },
           { h: "BOM", num: true, cell: (r: any) => (r.completion === null ? "—" : `${r.completion}%`) },
         ]} />
         <Pager search={s} total={d.rows[0]?.total ?? 0} path="/projects" />

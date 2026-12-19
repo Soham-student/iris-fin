@@ -70,7 +70,7 @@ export default async function Project({
             {p.code} · <Badge value={p.status} />
           </>
         }>
-        {(manage || lead) && (
+        {manage && (
           <FormDialog
             label='Edit'
             title='Edit project'

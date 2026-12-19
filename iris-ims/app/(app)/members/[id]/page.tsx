@@ -70,7 +70,7 @@ export default async function Member({ params, searchParams }: { params: Promise
             ? <ActionButton action="resetByEmail" hidden={{ member_id: m.id }} confirm="Email this member a link to choose a new password?">Email password reset</ActionButton>
             : <ActionButton action="inviteMember" hidden={{ member_id: m.id }}>Send set-password email</ActionButton>}
           {!own && (!d.elevated || c.can("roles.manage")) && (
-            <ActionButton action="deleteMember" hidden={{ member_id: m.id }} className="btn text-red-600"
+            <ActionButton action="deleteMember" hidden={{ member_id: m.id }} className="btn text-[var(--bad)]"
               confirm={`Permanently delete ${m.full_name}? This cannot be undone. A member who has purchases, payments, stock or documents on record cannot be deleted: archive them instead.`}>
               Delete
             </ActionButton>

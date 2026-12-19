@@ -54,6 +54,9 @@ before(async () => {
   }
   for (const [n, role] of [["treasurer", "Treasurer"], ["procurement", "Procurement Manager"], ["inventory", "Inventory Manager"]])
     await sys("insert into ims.member_roles select $1, id from ims.roles where name=$2", [M[n].id, role]);
+  // plain members are read-only; "b" is also allowed to request purchases
+  await sys("insert into ims.roles(name, permissions) values ('Purchase Requester','{purchases.request,self.write}')");
+  await sys("insert into ims.member_roles select $1, id from ims.roles where name='Purchase Requester'", [M.b.id]);
   fund = (await sys("select id from ims.funds limit 1"))[0].id;
   supplier = (await sys("insert into ims.suppliers(name) values ('Test Supplier') returning id"))[0].id;
 });
@@ -223,6 +226,41 @@ test("general members are limited to their own money and cannot escalate", async
   await assert.rejects(as("b", "select ims.bootstrap_admin('b@test.local','b')"), /permission denied/);
   await assert.rejects(as("procurement", "select ims.set_purchase_status($1,'approved')", [await newPurchase(10, {}, "procurement")]), /cannot approve/);
   await assert.rejects(as("treasurer", "select ims.set_purchase_status($1,'approved')", [await newPurchase(6000, {}, "b")]), /cannot approve/);
+});
+
+test("a plain member is read-only: no purchases, stock or BOM writes, but own payments still work", async () => {
+  const item = JSON.stringify({ supplier_id: supplier, items: [{ name: "Part", qty: 1, unit_price_paise: 100 }] });
+  await assert.rejects(as("c", "select ims.save_purchase($1)", [item]), /permission/);
+  assert.ok((await as("b", "select ims.save_purchase($1) id", [item]))[0].id, "a role with purchases.request may request");
+  const tool = (await sys("insert into ims.components(name,is_tool,qty_total) values ('Drill',true,2) returning id"))[0].id;
+  await assert.rejects(as("c", "select ims.move_stock($1)", [JSON.stringify({ component_id: tool, type: "borrow", qty: 1 })]), /permission/);
+  const pr = (await sys("insert into ims.projects(name, lead_id) values ('Rover',$1) returning id", [M.c.id]))[0].id;
+  await assert.rejects(as("c", "select ims.add_bom_entry($1)", [JSON.stringify({ project_id: pr, component_id: tool, required_qty: 1 })]), /permission/);
+  await assert.rejects(as("c", "update ims.projects set name='x' where id=$1 returning id", [pr]).then((r) => { if (!r.length) throw new Error("permission: no row updated"); }), /permission/);
+  const po = await newPurchase(100);
+  assert.ok(await post("c", { type: "advance", sender_id: M.c.id, purchase_id: po, amount_paise: 100 }), "own payment still allowed");
+});
+
+test("split_purchase: shares unpaid, or buyer paid first, both repay each person only their share", async () => {
+  const split = (po, buyer, shares) => as("admin", "select ims.split_purchase($1) n", [JSON.stringify({ purchase_id: po, buyer_id: M[buyer].id, verified: true, shares: shares.map(([n, r]) => ({ member_id: M[n].id, paise: r * 100 })) })]);
+  const bears = async (po) => Object.fromEntries((await as("admin", "select holder, contributed from ims.purchase_contributors($1)", [po])).map((r) => [r.holder, Number(r.contributed)]));
+  const four = [["a", 250], ["b", 250], ["c", 250], ["d", 250]];
+  // 1. nothing paid yet: everyone's share is their own payment
+  const po1 = await newPurchase(1000);
+  assert.equal((await split(po1, "a", four))[0].n, 4);
+  assert.deepEqual(await bears(po1), { a: 25000, b: 25000, c: 25000, d: 25000 });
+  assert.equal((await sys("select ordered_by from ims.purchases where id=$1", [po1]))[0].ordered_by, M.a.id);
+  // 2. buyer paid it all first: the others' shares move off the buyer
+  const po2 = await newPurchase(1000);
+  await advance("a", po2, 1000);
+  assert.equal((await split(po2, "a", four))[0].n, 3);
+  assert.deepEqual(await bears(po2), { a: 25000, b: 25000, c: 25000, d: 25000 });
+  assert.equal(await spent(po2), 100000, "club expenditure is unchanged by the split");
+  await assert.rejects(split(po2, "a", four), /already recorded/, "running it twice adds nothing");
+  await assert.rejects(split(po2, "a", [["a", 600], ["b", 600]]), /more than the purchase total/);
+  const c = await claim([po2]); await receive(c, 1000);
+  const got = Object.fromEntries((await suggest(c)).map((r) => [r.holder, Number(r.suggested)]));
+  assert.deepEqual(got, { a: 25000, b: 25000, c: 25000, d: 25000 });
 });
 
 test("a member-list manager cannot take over a privileged account or re-enable demo purge", async () => {

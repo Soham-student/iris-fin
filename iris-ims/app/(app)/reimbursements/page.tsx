@@ -32,7 +32,7 @@ export default async function Reimbursements({
     ),
     open: finance
       ? await q(
-          `select p.id, p.po_no, p.purchase_date, greatest(p.total_paise - m.claimed_paise,0) as unclaimed, m.has_invoice
+          `select p.id, p.po_no, p.purchase_date, greatest(p.total_paise - m.claimed_paise,0) as unclaimed, greatest(p.total_paise - m.paid_paise,0) as unassigned, m.has_invoice
        from ims.purchases p join ims.purchase_money m on m.purchase_id=p.id
        where p.status<>'cancelled' order by p.purchase_date desc, p.po_no limit 200`,
         )
@@ -77,8 +77,13 @@ export default async function Reimbursements({
                     {p.unclaimed <= 0 && (
                       <span className='text-muted'>· fully claimed</span>
                     )}{" "}
+                    {p.unassigned > 0 && (
+                      <span className='text-[var(--warn)]'>
+                        · {money(p.unassigned)} not yet assigned to anyone
+                      </span>
+                    )}{" "}
                     {!p.has_invoice && (
-                      <span className='text-red-600'>· no invoice</span>
+                      <span className='text-[var(--bad)]'>· no invoice</span>
                     )}
                   </span>
                   <input

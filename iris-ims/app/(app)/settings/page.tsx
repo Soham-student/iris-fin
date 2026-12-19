@@ -24,7 +24,8 @@ const PERMS: [string, string][] = [
   ["projects.manage", "Manage projects"],
   ["documents.all", "Open every document"],
   ["audit.view", "See the full activity log"],
-  ["self.write", "Submit requests and own payments"],
+  ["purchases.request", "Request purchases (otherwise read-only)"],
+  ["self.write", "Record own payments and upload their proofs"],
 ];
 const LOOKUPS: [string, string][] = [
   ["department", "Departments and subteams"],

@@ -6,7 +6,7 @@ import { FormDialog, ActionForm } from "@/components/form";
 import { Attachments, Uploader } from "@/components/attachments";
 import { TxnTable } from "@/components/txn";
 import { TxnDialog } from "@/components/txn-dialog";
-import { money, fmtDate, todayIST, nowIST, nice } from "@/lib/format";
+import { money, fmtDate, todayIST, nice } from "@/lib/format";
 import { txnQuery, type Txn } from "@/lib/queries";
 import { txnOptions } from "@/lib/txn-options";
 import { attachmentsFor } from "@/lib/attachments";
@@ -24,6 +24,13 @@ export default async function Claim({ params }: { params: Promise<{ id: string }
       purchases: await q(
         `select p.id, p.po_no, p.purchase_date, p.total_paise, cp.claimed_paise, m.has_invoice, m.outstanding_paise
          from ims.claim_purchases cp join ims.purchases p on p.id=cp.purchase_id join ims.purchase_money m on m.purchase_id=p.id where cp.claim_id=$1 order by p.po_no`, [claim.id]),
+      pending: finance ? await q(
+        `select po.po_no, coalesce(m.full_name, f.name) as holder, sum(x.amount_paise) as amt
+         from ims.claim_purchases cp join ims.purchases po on po.id=cp.purchase_id
+         join ims.postings x on x.purchase_id=cp.purchase_id and x.active and x.kind='claim' and x.amount_paise>0
+         join ims.transactions t on t.id=x.txn_id and t.status='pending'
+         left join ims.members m on m.id=x.member_id left join ims.funds f on f.id=x.fund_id
+         where cp.claim_id=$1 group by 1,2 order by 1,2`, [claim.id]) : [],
       plan: finance && claim.held > 0 ? await q("select * from ims.suggest_distribution($1)", [claim.id]) : [],
       txns: await q<Txn>(sql, args),
       files: await attachmentsFor(q, "claim", claim.id),
@@ -75,6 +82,13 @@ export default async function Claim({ params }: { params: Promise<{ id: string }
         ]} />
       </Panel>
 
+      {d.pending.length > 0 && (
+        <p role="status" className="mb-4 rounded-md border border-[var(--warn)]/50 bg-[var(--warn-soft)] px-3 py-2">
+          <b>Not verified yet, so left out of any repayment:</b>{" "}
+          {d.pending.map((r: any) => `${r.holder} ${money(r.amt)} (${r.po_no})`).join(", ")}. Verify these in the ledger first.
+        </p>
+      )}
+
       {d.plan.length > 0 && (
         <Panel title="Suggested distribution">
           <ActionForm action="distribute" hidden={{ claim_id: k.id, count: d.plan.length }} submit="Confirm: these amounts have been paid out" className="p-3">
@@ -91,7 +105,7 @@ export default async function Claim({ params }: { params: Promise<{ id: string }
               </div>
             ))}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <label className="field"><span>Paid on</span><input className="input" type="datetime-local" name="occurred_at" defaultValue={nowIST()} required /></label>
+              <label className="field"><span>Paid on</span><input className="input" type="date" name="occurred_at" defaultValue={todayIST()} required /></label>
               <label className="field"><span>Method</span><input className="input" name="method" /></label>
               <label className="field"><span>Reference (optional)</span><input className="input" name="reference_no" /></label>
             </div>

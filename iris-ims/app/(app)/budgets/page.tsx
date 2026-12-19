@@ -129,7 +129,7 @@ export default async function BudgetsPage() {
               cell: (p: any) => (
                 <span
                   className={
-                    p.spent_paise > p.budget_paise ? "text-red-600" : ""
+                    p.spent_paise > p.budget_paise ? "text-[var(--bad)]" : ""
                   }>
                   {money(Math.max(p.budget_paise - p.spent_paise, 0))}
                 </span>

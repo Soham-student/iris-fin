@@ -3,10 +3,10 @@ import { money, nice } from "@/lib/format";
 
 export function PageHeader({ title, sub, children }: { title: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h1 className="text-[17px] font-semibold tracking-tight">{title}</h1>
-        {sub && <p className="text-muted">{sub}</p>}
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-2 border-b border-line pb-3">
+      <div className="min-w-0">
+        <h1 className="text-[19px] font-semibold leading-tight tracking-tight">{title}</h1>
+        {sub && <p className="mt-0.5 text-muted">{sub}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
@@ -17,7 +17,7 @@ export function Panel({ title, actions, children, className = "" }: { title?: Re
   return (
     <section className={`panel mb-4 min-w-0 ${className}`}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+        <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-md border-b border-line bg-panel-head px-3 py-2">
           <h2 className="text-[13px] font-semibold">{title}</h2>
           <div className="flex flex-wrap gap-1.5">{actions}</div>
         </header>
@@ -33,8 +33,8 @@ export function Stats({ items }: { items: { label: string; value: React.ReactNod
       {items.map((s) => {
         const body = (
           <div className="h-full bg-panel px-3 py-2.5">
-            <div className="text-[11.5px] text-muted">{s.label}</div>
-            <div className={`text-[17px] font-semibold ${s.warn ? "text-amber-600 dark:text-amber-400" : ""}`}>{s.value}</div>
+            <div className="text-[12px] text-muted">{s.label}</div>
+            <div className={`text-[18px] font-semibold leading-snug ${s.warn ? "text-[var(--warn)]" : ""}`}>{s.value}</div>
             {s.note && <div className="text-[11px] text-muted">{s.note}</div>}
           </div>
         );
@@ -45,7 +45,8 @@ export function Stats({ items }: { items: { label: string; value: React.ReactNod
 }
 
 const TONE: Record<string, string> = {
-  green: "bg-emerald-500", amber: "bg-amber-500", red: "bg-red-500", blue: "bg-sky-500", grey: "bg-zinc-400", purple: "bg-violet-500",
+  green: "bg-[var(--ok-soft)] text-[var(--ok)]", amber: "bg-[var(--warn-soft)] text-[var(--warn)]", red: "bg-[var(--bad-soft)] text-[var(--bad)]",
+  blue: "bg-[var(--info-soft)] text-[var(--info)]", grey: "bg-[var(--idle-soft)] text-muted",
 };
 const STATUS: Record<string, keyof typeof TONE> = {
   verified: "green", paid: "green", delivered: "green", fully_received: "green", active: "green", completed: "green", ok: "green",
@@ -55,12 +56,7 @@ const STATUS: Record<string, keyof typeof TONE> = {
   requested: "grey", inactive: "grey", graduated: "grey", alumni: "grey", archived: "grey", planning: "grey",
 };
 export function Badge({ value, text }: { value: string; text?: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <span className={`size-1.5 rounded-full ${TONE[STATUS[value] ?? "purple"]}`} />
-      {text ?? nice(value)}
-    </span>
-  );
+  return <span className={`chip ${TONE[STATUS[value] ?? "grey"]}`}>{text ?? nice(value)}</span>;
 }
 
 export function Money({ v, strong }: { v: number; strong?: boolean }) {
@@ -69,10 +65,10 @@ export function Money({ v, strong }: { v: number; strong?: boolean }) {
 
 export type Col<T> = { h: React.ReactNode; cell: (row: T) => React.ReactNode; num?: boolean; hide?: boolean };
 export function Table<T>({ cols, rows, empty = "Nothing here yet." }: { cols: Col<T>[]; rows: T[]; empty?: React.ReactNode }) {
-  if (!rows.length) return <div className="px-3 py-8 text-center text-muted">{empty}</div>;
+  if (!rows.length) return <div className="px-3 py-10 text-center text-muted">{empty}</div>;
   const shown = cols.filter((c) => !c.hide);
   return (
-    <div className="overflow-x-auto">
+    <div className="max-h-[70dvh] overflow-auto">
       <table className="tbl">
         <thead><tr>{shown.map((c, i) => <th key={i} className={c.num ? "num" : ""}>{c.h}</th>)}</tr></thead>
         <tbody>
@@ -97,7 +93,7 @@ export const qs = (s: Search, extra: Search = {}) => {
 export function Pager({ search, total, path }: { search: Search; total: number; path: string }) {
   const page = pageNo(search), pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-1.5 text-muted">
+    <div className="flex items-center justify-between gap-2 rounded-b-md border-t border-line bg-panel-head px-3 py-1.5 text-muted">
       <span>{total.toLocaleString("en-IN")} record{total === 1 ? "" : "s"}</span>
       <span className="flex items-center gap-2">
         {page > 1 && <Link className="btn btn-sm" href={path + qs(search, { page: String(page - 1) })}>Previous</Link>}
@@ -110,9 +106,9 @@ export function Pager({ search, total, path }: { search: Search; total: number; 
 
 export function Tabs({ tabs, current }: { tabs: { id: string; label: string; href: string }[]; current: string }) {
   return (
-    <nav className="mb-3 flex gap-3 overflow-x-auto border-b border-line">
+    <nav className="mb-4 flex gap-4 overflow-x-auto border-b border-line">
       {tabs.map((t) => (
-        <Link key={t.id} href={t.href} className={`-mb-px whitespace-nowrap border-b-2 px-0.5 py-1.5 ${t.id === current ? "border-accent font-medium" : "border-transparent text-muted"}`}>
+        <Link key={t.id} href={t.href} className={`-mb-px whitespace-nowrap border-b-2 px-0.5 py-2 transition-colors ${t.id === current ? "border-accent font-medium text-text" : "border-transparent text-muted hover:text-text"}`}>
           {t.label}
         </Link>
       ))}
@@ -125,7 +121,7 @@ export function Details({ rows }: { rows: [string, React.ReactNode][] }) {
     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 p-3 md:grid-cols-3 lg:grid-cols-4">
       {rows.map(([k, v]) => (
         <div key={k} className="min-w-0">
-          <dt className="text-[11.5px] text-muted">{k}</dt>
+          <dt className="text-[12px] text-muted">{k}</dt>
           <dd className="break-words">{v || v === 0 ? v : "—"}</dd>
         </div>
       ))}
@@ -143,7 +139,7 @@ const NOTICES: Record<string, [string, string]> = {
 export function Notice({ search }: { search: Search }) {
   const n = NOTICES[search.notice ?? ""];
   if (!n) return null;
-  const tone = n[0] === "ok" ? "border-emerald-500/40 bg-emerald-500/10" : "border-amber-500/50 bg-amber-500/10";
+  const tone = n[0] === "ok" ? "border-[var(--ok)]/40 bg-[var(--ok-soft)]" : "border-[var(--warn)]/50 bg-[var(--warn-soft)]";
   return (
     <p role="status" className={`mb-3 rounded-md border px-3 py-2 text-[13px] ${tone}`}>
       {n[1]}

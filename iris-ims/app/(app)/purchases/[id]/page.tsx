@@ -13,7 +13,8 @@ import { ActionButton, ActionForm, Modal, FormDialog } from "@/components/form";
 import { Attachments, Uploader } from "@/components/attachments";
 import { TxnTable } from "@/components/txn";
 import { TxnDialog } from "@/components/txn-dialog";
-import { money, fmtDate, nice, qty, todayIST, nowIST } from "@/lib/format";
+import { SplitPurchase } from "@/components/split-purchase";
+import { money, fmtDate, nice, qty, todayIST } from "@/lib/format";
 import { options, txnQuery, type Txn } from "@/lib/queries";
 import { txnOptions } from "@/lib/txn-options";
 import { attachmentsFor } from "@/lib/attachments";
@@ -74,7 +75,8 @@ export default async function Purchase({
     (manage || inv) &&
     ["approved", "ordered", "shipped", "partially_received"].includes(p.status);
   const toStock = d.items.filter((i: any) => i.received_qty > i.stocked_qty);
-  const due = p.total_paise - p.paid_paise;
+  const held = new Map<string, number>(d.contributors.map((r: any) => [r.member_id ?? `fund:${r.fund_id}`, Number(r.contributed)]));
+  const bears = (k: string) => held.get(k) ?? 0;
   const step = (
     status: string,
     label: string,
@@ -369,62 +371,19 @@ export default async function Purchase({
         title='Payment contributors'
         actions={
           <>
-            {finance && due > 0 && p.status !== "cancelled" && (
-              <Modal
-                label='Record contributions'
-                title={`Who paid for ${p.po_no}?`}
-                className='btn btn-primary'>
-                <ActionForm
-                  action='contributions'
-                  hidden={{ purchase_id: p.id }}
-                  submit='Record payments'
-                  className='p-4'>
-                  <p className='text-muted'>
-                    {money(due)} is unpaid. Enter amounts only for those who
-                    paid. Nothing is split automatically.
-                  </p>
-                  <div className='grid grid-cols-2 gap-2'>
-                    <label className='field'>
-                      <span>Date and time</span>
-                      <input
-                        className='input'
-                        type='datetime-local'
-                        name='occurred_at'
-                        defaultValue={nowIST()}
-                      />
-                    </label>
-                    <label className='field'>
-                      <span>Method</span>
-                      <input className='input' name='method' list='pm' />
-                      <datalist id='pm'>
-                        {o.methods.map((m) => (
-                          <option key={m} value={m} />
-                        ))}
-                      </datalist>
-                    </label>
-                  </div>
-                  {[
-                    ...o.funds.map(([v, l]) => [`fund:${v}`, `${l} (fund)`]),
-                    ...o.members,
-                  ].map(([v, l]) => (
-                    <label
-                      key={v}
-                      className='grid grid-cols-[1fr_9rem] items-center gap-2'>
-                      <span>{l}</span>
-                      <input
-                        className='input'
-                        name={`amt_${v}`}
-                        inputMode='decimal'
-                        placeholder='₹ 0'
-                      />
-                    </label>
-                  ))}
-                  <label className='flex gap-2'>
-                    <input type='checkbox' name='verified' /> I have checked
-                    these payments (mark verified)
-                  </label>
-                </ActionForm>
-              </Modal>
+            {finance && p.status !== "cancelled" && (
+              <SplitPurchase
+                purchaseId={p.id}
+                title={p.po_no}
+                total={p.total_paise}
+                buyer={p.ordered_by ?? p.requested_by ?? ""}
+                methods={o.methods}
+                today={todayIST()}
+                people={[
+                  ...o.members.map(([v, l]) => ({ key: v, label: l, bears: bears(v) })),
+                  ...o.funds.map(([v, l]) => ({ key: `fund:${v}`, label: `${l} (fund)`, bears: bears(`fund:${v}`) })),
+                ]}
+              />
             )}
             {p.status !== "cancelled" && (
               <>

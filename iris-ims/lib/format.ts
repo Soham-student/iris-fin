@@ -24,10 +24,8 @@ export const fmtDateTime = (d: string | Date) =>
   `${fmtDate(new Date(d))} ${new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date(d))}`;
 
 export const todayIST = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
-export const nowIST = () =>
-  new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, dateStyle: "short", timeStyle: "short" }).format(new Date()).replace(" ", "T");
-/** Value of a datetime-local input, read as Indian Standard Time. */
-export const fromIST = (v: string) => (v ? `${v}:00+05:30` : null);
+/** Value of a date input as a timestamp: today keeps the current time, any other day is noon IST. */
+export const dateToTs = (d: string) => (!d ? null : d === todayIST() ? new Date().toISOString() : `${d}T12:00:00+05:30`);
 
 export const nice = (s: string) => (s ? s[0].toUpperCase() + s.slice(1).replace(/_/g, " ") : "");
 export const qty = (n: number) => Number(n).toLocaleString("en-IN", { maximumFractionDigits: 3 });

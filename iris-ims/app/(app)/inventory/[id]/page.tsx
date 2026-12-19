@@ -31,7 +31,7 @@ export default async function Component({ params }: { params: Promise<{ id: stri
   const manage = c.can("inventory.manage");
   const types = [
     ...(manage ? ["stock_in", "stock_out", "allocate", "return", "damaged", "repaired", "lost", "adjustment", "transfer"] : []),
-    ...(p.is_tool && c.can("self.write") ? ["borrow", ...(manage ? [] : ["return"])] : []),
+    ...(p.is_tool && manage ? ["borrow"] : []),
   ];
 
   return (

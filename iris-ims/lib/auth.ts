@@ -22,6 +22,8 @@ export const getSession = cache(async () => {
     email: data.user.email!,
     me: me as { id: string; full_name: string; code: string; status: string } | undefined,
     can: (p: string) => perms.includes("*") || perms.includes(p),
+    /** May raise a purchase: request permission, or anyone who manages purchases or finance. */
+    canRequest: () => ["*", "purchases.request", "purchases.manage", "finance.manage"].some((p) => perms.includes(p)),
   };
 });
 

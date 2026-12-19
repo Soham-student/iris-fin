@@ -8,6 +8,7 @@ import { pool, withUser } from "@/lib/db";
 import { friendly } from "@/lib/errors";
 import { handlers, type Result } from "@/lib/handlers";
 import { adminClient, userClient, BUCKET } from "@/lib/supabase";
+import { appUrl } from "@/lib/url";
 
 export type State = { ok?: string; error?: string; secret?: string };
 
@@ -63,6 +64,30 @@ export async function login(_prev: State, form: FormData): Promise<State> {
     return { error: friendly(e) };
   }
   redirect("/");
+}
+
+export async function requestReset(_prev: State, form: FormData): Promise<State> {
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const same = { ok: "If that email has a login, a link to set a new password is on its way. Check your inbox." };
+  if (!email) return { error: "Enter your email address." };
+  try {
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "local";
+    if (!(await allowed(`reset:${email}`, 3, 600)) || !(await allowed(`reset-ip:${ip}`, 20, 600)))
+      return { error: "Too many requests. Try again in a few minutes." };
+    await (await userClient()).auth.resetPasswordForEmail(email, { redirectTo: `${appUrl()}/auth/confirm` });
+  } catch (e) {
+    console.error("reset email failed", e);   // never tell the visitor whether the address exists
+  }
+  return same;
+}
+
+export async function googleLogin() {
+  const { data, error } = await (await userClient()).auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${appUrl()}/auth/callback` },
+  });
+  if (error || !data.url) redirect("/login?error=google_failed");
+  redirect(data.url);
 }
 
 /* ---------- uploads: the browser sends the file straight to private storage with a one-time link ---------- */

@@ -2,10 +2,11 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { withUser, type Q } from "./db";
 import type { requireSession } from "./auth";
 import { adminClient, userClient, BUCKET } from "./supabase";
-import { fromIST, toPaise, money } from "./format";
+import { dateToTs, toPaise, money } from "./format";
 import { readRows } from "./sheet";
 import { runImport } from "./importer";
 import { demoFiles } from "./demo-files";
+import { appUrl } from "./url";
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 export type Result = {
@@ -117,7 +118,7 @@ async function createLogin(s: Session, memberId: string, email: string) {
 async function sendInvite(s: Session, memberId: string, email: string) {
   const admin = adminClient();
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: `${process.env.APP_URL}/auth/confirm`,
+    redirectTo: `${appUrl()}/auth/confirm`,
   });
   if (error || !data.user)
     throw new Error(error?.message ?? "Could not send the invitation.");
@@ -135,7 +136,7 @@ const txnPayload = (f: FormData, s: Session) => {
   return {
     type,
     amount_paise: toPaise(req(f, "amount")),
-    occurred_at: fromIST(str(f, "occurred_at") ?? ""),
+    occurred_at: dateToTs(str(f, "occurred_at") ?? ""),
     sender_id: str(f, "sender_id") ?? (own ? s.me.id : null),
     receiver_id: str(f, "receiver_id"),
     purchase_id: str(f, "purchase_id"),
@@ -158,32 +159,26 @@ export const handlers: Record<string, Handler> = {
     const id = await call(s, "post_txn", txnPayload(f, s));
     return { redirect: `/ledger/${id}` };
   },
-  async contributions(f, s) {
-    const base = {
-      purchase_id: req(f, "purchase_id"),
-      occurred_at: fromIST(str(f, "occurred_at") ?? ""),
-      method: str(f, "method"),
-      verified: bool(f, "verified"),
-    };
-    const items = [...f.keys()]
+  async splitPurchase(f, s) {
+    const shares = [...f.keys()]
       .filter((k) => k.startsWith("amt_") && str(f, k))
       .map((k) => {
         const holder = k.slice(4);
-        const isFund = holder.startsWith("fund:");
         return {
-          ...base,
-          type: isFund ? "fund_purchase" : "advance",
-          [isFund ? "fund_id" : "sender_id"]: isFund ? holder.slice(5) : holder,
-          amount_paise: amount(f, k),
-          idempotency_key: `${str(f, "_key")}:${holder}`,
+          [holder.startsWith("fund:") ? "fund_id" : "member_id"]: holder.replace(/^fund:/, ""),
+          paise: amount(f, k),
         };
       });
-    if (!items.length)
-      throw new Error("Enter an amount for at least one contributor.");
-    const n = await call(s, "post_many", items);
-    return {
-      message: `${n} payment${n > 1 ? "s" : ""} recorded (${money(items.reduce((a, b) => a + b.amount_paise, 0))}). Attach proofs from each entry below.`,
-    };
+    const n = await call(s, "split_purchase", {
+      purchase_id: req(f, "purchase_id"),
+      buyer_id: req(f, "buyer_id", "who placed the order"),
+      shares,
+      occurred_at: dateToTs(str(f, "occurred_at") ?? ""),
+      method: str(f, "method"),
+      verified: bool(f, "verified"),
+      idempotency_key: str(f, "_key"),
+    });
+    return { message: `${n} entr${n > 1 ? "ies" : "y"} recorded. Attach proofs from each one below.` };
   },
   async verifyTxn(f, s) {
     await db(s, (q) => q("select ims.verify_txn($1)", [req(f, "id")]));
@@ -381,7 +376,7 @@ export const handlers: Record<string, Handler> = {
     const n = await call(s, "confirm_distribution", {
       claim_id: req(f, "claim_id"),
       lines,
-      occurred_at: fromIST(str(f, "occurred_at") ?? ""),
+      occurred_at: dateToTs(str(f, "occurred_at") ?? ""),
       method: str(f, "method"),
       reference_no: str(f, "reference_no"),
       idempotency_key: str(f, "_key"),
@@ -508,7 +503,7 @@ export const handlers: Record<string, Handler> = {
     if (!m.email) throw new Error("Add an email address to this member first.");
     if (!m.auth_user_id) throw new Error("This member has no login yet. Send the set-password email instead.");
     const { error } = await adminClient().auth.resetPasswordForEmail(m.email, {
-      redirectTo: `${process.env.APP_URL}/auth/confirm`,
+      redirectTo: `${appUrl()}/auth/confirm`,
     });
     if (error) throw new Error(error.message);
     return { message: `Password reset email sent to ${m.email}` };
@@ -533,6 +528,7 @@ export const handlers: Record<string, Handler> = {
       await userClient()
     ).auth.updateUser({ password: pw });
     if (error) throw new Error(error.message);
+    if (f.has("home")) return { redirect: "/" };   // the set-password page sends people on to the app
     return { message: "Password changed" };
   },
   async logout(_f, s) {
