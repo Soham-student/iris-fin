@@ -375,8 +375,12 @@ export const handlers: Record<string, Handler> = {
 
   /* ---------- members ---------- */
   async saveMember(f, s) {
+    const existing = str(f, "id");
+    const initialAccess = str(f, "initial_access") ?? "member";
+    if (!existing && initialAccess === "administrator") must(s, "roles.manage");
+    if (!existing && !["member", "administrator"].includes(initialAccess))
+      throw new Error("Choose Member or Administrator access.");
     const id = await db(s, async (q) => {
-      const existing = str(f, "id");
       const id = await save(q, "members", existing, {
         full_name: req(f, "full_name"),
         department_id: str(f, "department_id"),
@@ -396,6 +400,17 @@ export const handlers: Record<string, Handler> = {
           str(f, "roll_no"),
         ],
       );
+      if (!existing && initialAccess === "administrator") {
+        const [adminRole] = await q(
+          "select id from ims.roles where name='Administrator'",
+        );
+        if (!adminRole)
+          throw new Error("Administrator role is missing from this database.");
+        await q(
+          "insert into ims.member_roles(member_id,role_id) values ($1,$2) on conflict do nothing",
+          [id, adminRole.id],
+        );
+      }
       return id;
     });
     return str(f, "id") ? undefined : { redirect: `/members/${id}` };

@@ -32,7 +32,7 @@ export default async function Reimbursements({
     ),
     open: finance
       ? await q(
-          `select p.id, p.po_no, p.purchase_date, greatest(m.paid_paise - m.claimed_paise,0) as unclaimed, m.has_invoice
+          `select p.id, p.po_no, p.purchase_date, greatest(p.total_paise - m.claimed_paise,0) as unclaimed, m.has_invoice
        from ims.purchases p join ims.purchase_money m on m.purchase_id=p.id
        where p.status<>'cancelled' order by p.purchase_date desc, p.po_no limit 200`,
         )
@@ -55,7 +55,8 @@ export default async function Reimbursements({
             wide>
             <p className='text-muted'>
               Select at least one purchase to include in this claim. Purchases
-              without an available paid amount cannot be selected.
+              Choose the purchase or purchases to include. You can create a
+              claim before recording the payment.
             </p>
             {d.open.length ? (
               d.open.map((p: any) => (
@@ -73,9 +74,7 @@ export default async function Reimbursements({
                     {p.po_no} · {fmtDate(p.purchase_date)} ·{" "}
                     {money(p.unclaimed)} available to claim{" "}
                     {p.unclaimed <= 0 && (
-                      <span className='text-muted'>
-                        · record a payment first
-                      </span>
+                      <span className='text-muted'>· fully claimed</span>
                     )}{" "}
                     {!p.has_invoice && (
                       <span className='text-red-600'>· no invoice</span>
