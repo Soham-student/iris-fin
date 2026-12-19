@@ -169,7 +169,7 @@ create table ims.purchases (
   po_no text not null unique,
   purchase_date date not null default current_date,
   supplier_id uuid references ims.suppliers(id),
-  mode text not null default 'online' check (mode in ('online','offline')),
+  mode text not null default 'online' check (mode in ('online','cod','offline')),
   supplier_order_id text,
   invoice_no text,
   project_id uuid references ims.projects(id),

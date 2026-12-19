@@ -1,7 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ctx } from "@/lib/auth";
-import { PageHeader, Panel, Table, Badge, Details, Stats } from "@/components/ui";
+import {
+  PageHeader,
+  Panel,
+  Table,
+  Badge,
+  Details,
+  Stats,
+} from "@/components/ui";
 import { ActionButton, ActionForm, Modal, FormDialog } from "@/components/form";
 import { Attachments, Uploader } from "@/components/attachments";
 import { TxnTable } from "@/components/txn";
@@ -12,7 +19,11 @@ import { txnOptions } from "@/lib/txn-options";
 import { attachmentsFor } from "@/lib/attachments";
 import { invoiceStatus, reimbStatus } from "@/lib/status";
 
-export default async function Purchase({ params }: { params: Promise<{ id: string }> }) {
+export default async function Purchase({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = await params;
   const c = await ctx();
   const d = await c.db(async (q) => {
@@ -21,138 +32,509 @@ export default async function Purchase({ params }: { params: Promise<{ id: strin
          m.paid_paise, m.outstanding_paise, m.claimed_paise, m.reimbursed_paise, m.has_invoice, m.payment_status, ims.can_approve(p.total_paise) as can_approve
        from ims.purchases p join ims.purchase_money m on m.purchase_id=p.id left join ims.suppliers s on s.id=p.supplier_id left join ims.projects pr on pr.id=p.project_id
        left join ims.members rq on rq.id=p.requested_by left join ims.members ob on ob.id=p.ordered_by left join ims.members ab on ab.id=p.approved_by
-       where p.id::text=$1`, [id]);
+       where p.id::text=$1`,
+      [id],
+    );
     if (!p) return null;
-    const { sql, params: args } = txnQuery({ purchase: p.id, sort: "date_asc" }, 100, 0);
+    const { sql, params: args } = txnQuery(
+      { purchase: p.id, sort: "date_asc" },
+      100,
+      0,
+    );
     return {
       p,
-      items: await q("select i.*, c.part_id from ims.purchase_items i left join ims.components c on c.id=i.component_id where i.purchase_id=$1 order by i.name", [p.id]),
-      contributors: await q("select * from ims.purchase_contributors($1)", [p.id]),
+      items: await q(
+        "select i.*, c.part_id from ims.purchase_items i left join ims.components c on c.id=i.component_id where i.purchase_id=$1 order by i.name",
+        [p.id],
+      ),
+      contributors: await q("select * from ims.purchase_contributors($1)", [
+        p.id,
+      ]),
       txns: await q<Txn>(sql, args),
       files: await attachmentsFor(q, "purchase", p.id),
-      claims: await q("select c.id, c.claim_no, c.stage, cp.claimed_paise from ims.claim_purchases cp join ims.claims c on c.id=cp.claim_id where cp.purchase_id=$1", [p.id]),
+      claims: await q(
+        "select c.id, c.claim_no, c.stage, cp.claimed_paise from ims.claim_purchases cp join ims.claims c on c.id=cp.claim_id where cp.purchase_id=$1",
+        [p.id],
+      ),
       components: await options.components(q),
       o: await txnOptions(q, c.me, c.can("finance.manage")),
-      sharesVisible: (await q("select member_totals_visible as ok from ims.settings"))[0].ok,
+      sharesVisible: (
+        await q("select member_totals_visible as ok from ims.settings")
+      )[0].ok,
     };
   });
   if (!d) notFound();
   const { p, o } = d;
-  const manage = c.can("purchases.manage"), inv = c.can("inventory.manage"), finance = c.can("finance.manage");
+  const manage = c.can("purchases.manage"),
+    inv = c.can("inventory.manage"),
+    finance = c.can("finance.manage");
   const ownRequest = p.requested_by === c.me.id;
   const open = ["requested", "awaiting_approval"].includes(p.status);
-  const canReceive = (manage || inv) && ["approved", "ordered", "shipped", "partially_received"].includes(p.status);
+  const canReceive =
+    (manage || inv) &&
+    ["approved", "ordered", "shipped", "partially_received"].includes(p.status);
   const toStock = d.items.filter((i: any) => i.received_qty > i.stocked_qty);
   const due = p.total_paise - p.paid_paise;
-  const step = (status: string, label: string, confirm?: string, primary?: boolean) =>
-    <ActionButton action="purchaseStatus" hidden={{ id: p.id, status }} confirm={confirm} className={primary ? "btn btn-primary" : "btn"}>{label}</ActionButton>;
+  const step = (
+    status: string,
+    label: string,
+    confirm?: string,
+    primary?: boolean,
+  ) => (
+    <ActionButton
+      action='purchaseStatus'
+      hidden={{ id: p.id, status }}
+      confirm={confirm}
+      className={primary ? "btn btn-primary" : "btn"}>
+      {label}
+    </ActionButton>
+  );
 
   return (
     <>
-      <PageHeader title={p.po_no} sub={<><Badge value={p.status} /> · {p.supplier ?? "No supplier"} · {money(p.total_paise)}</>}>
-        {p.status === "requested" && (ownRequest || manage) && step("awaiting_approval", "Send for approval", undefined, true)}
-        {open && p.can_approve && (!ownRequest || c.can("*")) && step("approved", "Approve", `Approve ${p.po_no} for ${money(p.total_paise)}?`, true)}
+      <PageHeader
+        title={p.po_no}
+        sub={
+          <>
+            <Badge value={p.status} /> · {p.supplier ?? "No supplier"} ·{" "}
+            {money(p.total_paise)}
+          </>
+        }>
+        {p.status === "requested" &&
+          (ownRequest || manage) &&
+          step("awaiting_approval", "Send for approval", undefined, true)}
+        {open &&
+          p.can_approve &&
+          (!ownRequest || c.can("*")) &&
+          step(
+            "approved",
+            "Approve",
+            `Approve ${p.po_no} for ${money(p.total_paise)}?`,
+            true,
+          )}
         {manage && p.status === "approved" && step("ordered", "Mark ordered")}
         {manage && p.status === "ordered" && step("shipped", "Mark shipped")}
-        {p.status !== "cancelled" && (manage || finance || (ownRequest && open)) && <Link className="btn" href={`/purchases/${p.id}/edit`}>Edit</Link>}
-        {["requested", "awaiting_approval", "approved", "ordered", "shipped"].includes(p.status) && (manage || (ownRequest && open)) && step("cancelled", "Cancel", "Cancel this purchase?")}
+        {p.status !== "cancelled" &&
+          (manage || finance || (ownRequest && open)) && (
+            <Link className='btn' href={`/purchases/${p.id}/edit`}>
+              Edit
+            </Link>
+          )}
+        {[
+          "requested",
+          "awaiting_approval",
+          "approved",
+          "ordered",
+          "shipped",
+        ].includes(p.status) &&
+          (manage || (ownRequest && open)) &&
+          step("cancelled", "Cancel", "Cancel this purchase?")}
       </PageHeader>
-      <Stats items={[
-        { label: "Total payable", value: money(p.total_paise) },
-        { label: "Paid", value: money(p.paid_paise), note: nice(p.payment_status) },
-        { label: "Yet to be paid", value: money(due), warn: due > 0 && p.status === "delivered" },
-        { label: "Reimbursed by college", value: money(p.reimbursed_paise), note: p.claimed_paise ? `of ${money(p.claimed_paise)} claimed` : "Not claimed" },
-        { label: "Owed back (members and fund)", value: money(p.outstanding_paise) },
-      ]} />
-      <Panel title="Details">
-        <Details rows={[
-          ["Purchase date", fmtDate(p.purchase_date)], ["Mode", nice(p.mode)], ["Supplier", p.supplier],
-          ["Website", p.website && /^https?:\/\//.test(p.website) ? <a className="link" href={p.website} target="_blank" rel="noreferrer">{p.website}</a> : p.website],
-          ["Supplier order ID", p.supplier_order_id], ["Invoice number", p.invoice_no], ["Project", p.project], ["Requested by", p.requested_name],
-          ["Ordered by", p.ordered_name], ["Approved by", p.approved_name && `${p.approved_name}, ${fmtDate(p.approved_at)}`], ["Payment method", p.payment_method],
-          ["Expected delivery", fmtDate(p.expected_date)], ["Actual delivery", fmtDate(p.delivered_date)],
-          ["GST / shipping / discount", `${money(p.gst_paise)} / ${money(p.shipping_paise)} / ${money(p.discount_paise)}`],
-          ["Invoice status", <Badge key="i" value={invoiceStatus(p)[0]} text={invoiceStatus(p)[1]} />],
-          ["Reimbursement status", <Badge key="r" value={reimbStatus(p)[0]} text={reimbStatus(p)[1]} />], ["Notes", p.notes],
-        ]} />
+      <Stats
+        items={[
+          { label: "Total payable", value: money(p.total_paise) },
+          {
+            label: "Reimbursed by college",
+            value: money(p.reimbursed_paise),
+            note: p.claimed_paise
+              ? `of ${money(p.claimed_paise)} claimed`
+              : "Not claimed",
+          },
+          {
+            label: "Owed back (members and fund)",
+            value: money(p.outstanding_paise),
+          },
+        ]}
+      />
+      <Panel title='Details'>
+        <Details
+          rows={[
+            ["Purchase date", fmtDate(p.purchase_date)],
+            ["Supplier", p.supplier],
+            [
+              "Website",
+              p.website && /^https?:\/\//.test(p.website) ? (
+                <a
+                  className='link'
+                  href={p.website}
+                  target='_blank'
+                  rel='noreferrer'>
+                  {p.website}
+                </a>
+              ) : (
+                p.website
+              ),
+            ],
+            ["Supplier order ID", p.supplier_order_id],
+            ["Invoice number", p.invoice_no],
+            ["Project", p.project],
+            ["Requested by", p.requested_name],
+            ["Ordered by", p.ordered_name],
+            [
+              "Approved by",
+              p.approved_name &&
+                `${p.approved_name}, ${fmtDate(p.approved_at)}`,
+            ],
+            ["Payment type", p.mode === "cod" ? "COD" : nice(p.mode)],
+            ["Expected delivery", fmtDate(p.expected_date)],
+            ["Actual delivery", fmtDate(p.delivered_date)],
+            ["GST (CGST + SGST)", money(p.gst_paise)],
+            [
+              "Invoice status",
+              <Badge
+                key='i'
+                value={invoiceStatus(p)[0]}
+                text={invoiceStatus(p)[1]}
+              />,
+            ],
+            [
+              "Reimbursement status",
+              <Badge
+                key='r'
+                value={reimbStatus(p)[0]}
+                text={reimbStatus(p)[1]}
+              />,
+            ],
+            ["Notes", p.notes],
+          ]}
+        />
       </Panel>
 
-      <Panel title="Components" actions={canReceive && (
-        <Modal label="Record delivery" title="Record delivery" className="btn" wide>
-          <ActionForm action="receiveItems" hidden={{ purchase_id: p.id }} submit="Save delivery" className="p-4">
-            <label className="field max-w-48"><span>Received on</span><input className="input" type="date" name="date" defaultValue={todayIST()} required /></label>
-            {d.items.filter((i: any) => i.received_qty < i.qty).map((i: any) => (
-              <div key={i.id} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_8rem_1fr]">
-                <div><div>{i.name}</div><div className="text-muted">{qty(i.qty - i.received_qty)} still expected</div></div>
-                <label className="field"><span>Received now</span><input className="input" type="number" name={`recv_${i.id}`} min="0" max={i.qty - i.received_qty} step="any" defaultValue={i.qty - i.received_qty} /></label>
-                {inv && !i.component_id ? (
-                  <label className="field"><span>Inventory part</span><select className="input" name={`comp_${i.id}`}><option value="">Create a new part</option>{d.components.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-                ) : <span className="pb-1.5 text-muted">{i.part_id}</span>}
-              </div>
-            ))}
-            {inv && <>
-              <label className="flex gap-2"><input type="checkbox" name="stock" defaultChecked /> Checked and working: add to inventory now</label>
-              <label className="flex gap-2"><input type="checkbox" name="allocate" defaultChecked /> Allocate BOM items to their project</label>
-            </>}
-          </ActionForm>
-        </Modal>
-      )}>
-        <Table rows={d.items} cols={[
-          { h: "Component", cell: (i: any) => <>{i.component_id ? <Link className="link" href={`/inventory/${i.component_id}`}>{i.name}</Link> : i.name}<div className="text-[11px] text-muted">{i.part_id}</div></> },
-          { h: "Link", cell: (i: any) => i.url && /^https?:\/\//.test(i.url) ? <a className="link" href={i.url} target="_blank" rel="noreferrer">Open</a> : "—" },
-          { h: "Ordered", num: true, cell: (i: any) => qty(i.qty) },
-          { h: "Received", num: true, cell: (i: any) => qty(i.received_qty) },
-          { h: "In stock", num: true, cell: (i: any) => qty(i.stocked_qty) },
-          { h: "Unit price", num: true, cell: (i: any) => money(i.unit_price_paise) },
-          { h: "Amount", num: true, cell: (i: any) => money(Math.round(i.qty * i.unit_price_paise)) },
-          { h: "", hide: !inv || !toStock.length, cell: (i: any) => i.received_qty > i.stocked_qty && (
-            <FormDialog label="Add to stock" title={`Add ${i.name} to stock`} action="stockItem" hidden={{ item_id: i.id }} className="btn btn-sm" submit="Add"
-              fields={i.component_id ? [] : [{ name: "component_id", label: "Existing part (leave blank to create)", type: "select", options: d.components, full: true }]}>
-              <p>{qty(i.received_qty - i.stocked_qty)} received and verified will be added.</p>
-            </FormDialog>) },
-        ]} />
+      <Panel
+        title='Components'
+        actions={
+          canReceive && (
+            <Modal
+              label='Record delivery'
+              title='Record delivery'
+              className='btn'
+              wide>
+              <ActionForm
+                action='receiveItems'
+                hidden={{ purchase_id: p.id }}
+                submit='Save delivery'
+                className='p-4'>
+                <label className='field max-w-48'>
+                  <span>Received on</span>
+                  <input
+                    className='input'
+                    type='date'
+                    name='date'
+                    defaultValue={todayIST()}
+                    required
+                  />
+                </label>
+                {d.items
+                  .filter((i: any) => i.received_qty < i.qty)
+                  .map((i: any) => (
+                    <div
+                      key={i.id}
+                      className='grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_8rem_1fr]'>
+                      <div>
+                        <div>{i.name}</div>
+                        <div className='text-muted'>
+                          {qty(i.qty - i.received_qty)} still expected
+                        </div>
+                      </div>
+                      <label className='field'>
+                        <span>Received now</span>
+                        <input
+                          className='input'
+                          type='number'
+                          name={`recv_${i.id}`}
+                          min='0'
+                          max={i.qty - i.received_qty}
+                          step='any'
+                          defaultValue={i.qty - i.received_qty}
+                        />
+                      </label>
+                      {inv && !i.component_id ? (
+                        <label className='field'>
+                          <span>Inventory part</span>
+                          <select className='input' name={`comp_${i.id}`}>
+                            <option value=''>Create a new part</option>
+                            {d.components.map(([v, l]) => (
+                              <option key={v} value={v}>
+                                {l}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : (
+                        <span className='pb-1.5 text-muted'>{i.part_id}</span>
+                      )}
+                    </div>
+                  ))}
+                {inv && (
+                  <>
+                    <label className='flex gap-2'>
+                      <input type='checkbox' name='stock' defaultChecked />{" "}
+                      Checked and working: add to inventory now
+                    </label>
+                    <label className='flex gap-2'>
+                      <input type='checkbox' name='allocate' defaultChecked />{" "}
+                      Allocate BOM items to their project
+                    </label>
+                  </>
+                )}
+              </ActionForm>
+            </Modal>
+          )
+        }>
+        <Table
+          rows={d.items}
+          cols={[
+            {
+              h: "Component",
+              cell: (i: any) => (
+                <>
+                  {i.component_id ? (
+                    <Link
+                      className='link'
+                      href={`/inventory/${i.component_id}`}>
+                      {i.name}
+                    </Link>
+                  ) : (
+                    i.name
+                  )}
+                  <div className='text-[11px] text-muted'>{i.part_id}</div>
+                </>
+              ),
+            },
+            {
+              h: "Link",
+              cell: (i: any) =>
+                i.url && /^https?:\/\//.test(i.url) ? (
+                  <a
+                    className='link'
+                    href={i.url}
+                    target='_blank'
+                    rel='noreferrer'>
+                    Open
+                  </a>
+                ) : (
+                  "—"
+                ),
+            },
+            { h: "Ordered", num: true, cell: (i: any) => qty(i.qty) },
+            { h: "Received", num: true, cell: (i: any) => qty(i.received_qty) },
+            { h: "In stock", num: true, cell: (i: any) => qty(i.stocked_qty) },
+            {
+              h: "Unit price",
+              num: true,
+              cell: (i: any) => money(i.unit_price_paise),
+            },
+            {
+              h: "Amount",
+              num: true,
+              cell: (i: any) => money(Math.round(i.qty * i.unit_price_paise)),
+            },
+            {
+              h: "",
+              hide: !inv || !toStock.length,
+              cell: (i: any) =>
+                i.received_qty > i.stocked_qty && (
+                  <FormDialog
+                    label='Add to stock'
+                    title={`Add ${i.name} to stock`}
+                    action='stockItem'
+                    hidden={{ item_id: i.id }}
+                    className='btn btn-sm'
+                    submit='Add'
+                    fields={
+                      i.component_id
+                        ? []
+                        : [
+                            {
+                              name: "component_id",
+                              label: "Existing part (leave blank to create)",
+                              type: "select",
+                              options: d.components,
+                              full: true,
+                            },
+                          ]
+                    }>
+                    <p>
+                      {qty(i.received_qty - i.stocked_qty)} received and
+                      verified will be added.
+                    </p>
+                  </FormDialog>
+                ),
+            },
+          ]}
+        />
       </Panel>
 
-      <Panel title="Payment contributors" actions={<>
-        {finance && due > 0 && p.status !== "cancelled" && (
-          <Modal label="Record contributions" title={`Who paid for ${p.po_no}?`} className="btn btn-primary">
-            <ActionForm action="contributions" hidden={{ purchase_id: p.id }} submit="Record payments" className="p-4">
-              <p className="text-muted">{money(due)} is unpaid. Enter amounts only for those who paid. Nothing is split automatically.</p>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="field"><span>Date and time</span><input className="input" type="datetime-local" name="occurred_at" defaultValue={nowIST()} /></label>
-                <label className="field"><span>Method</span><input className="input" name="method" list="pm" /><datalist id="pm">{o.methods.map((m) => <option key={m} value={m} />)}</datalist></label>
-              </div>
-              {[...o.funds.map(([v, l]) => [`fund:${v}`, `${l} (fund)`]), ...o.members].map(([v, l]) => (
-                <label key={v} className="grid grid-cols-[1fr_9rem] items-center gap-2"><span>{l}</span><input className="input" name={`amt_${v}`} inputMode="decimal" placeholder="₹ 0" /></label>
-              ))}
-              <label className="flex gap-2"><input type="checkbox" name="verified" /> I have checked these payments (mark verified)</label>
-            </ActionForm>
-          </Modal>
-        )}
-        {p.status !== "cancelled" && <>
-          <TxnDialog o={o} label="Record a payment" preset={{ purchase_id: p.id, type: "advance" }} types={["advance", "member_transfer", "fund_purchase", "supplier_refund"]} />
-        </>}
-      </>}>
-        <Table rows={d.contributors} empty={c.can("finance.view") || d.sharesVisible ? "No payments recorded." : "Individual contributions are visible to finance officers. None of yours are recorded here."} cols={[
-          { h: "Contributor", cell: (r: any) => r.member_id ? <Link className="link" href={`/members/${r.member_id}`}>{r.holder}</Link> : r.holder },
-          { h: "Bears", num: true, cell: (r: any) => money(r.contributed) },
-          { h: "Returned", num: true, cell: (r: any) => money(r.returned) },
-          { h: "Still owed", num: true, cell: (r: any) => <b>{money(r.outstanding)}</b> },
-        ]} />
+      <Panel
+        title='Payment contributors'
+        actions={
+          <>
+            {finance && due > 0 && p.status !== "cancelled" && (
+              <Modal
+                label='Record contributions'
+                title={`Who paid for ${p.po_no}?`}
+                className='btn btn-primary'>
+                <ActionForm
+                  action='contributions'
+                  hidden={{ purchase_id: p.id }}
+                  submit='Record payments'
+                  className='p-4'>
+                  <p className='text-muted'>
+                    {money(due)} is unpaid. Enter amounts only for those who
+                    paid. Nothing is split automatically.
+                  </p>
+                  <div className='grid grid-cols-2 gap-2'>
+                    <label className='field'>
+                      <span>Date and time</span>
+                      <input
+                        className='input'
+                        type='datetime-local'
+                        name='occurred_at'
+                        defaultValue={nowIST()}
+                      />
+                    </label>
+                    <label className='field'>
+                      <span>Method</span>
+                      <input className='input' name='method' list='pm' />
+                      <datalist id='pm'>
+                        {o.methods.map((m) => (
+                          <option key={m} value={m} />
+                        ))}
+                      </datalist>
+                    </label>
+                  </div>
+                  {[
+                    ...o.funds.map(([v, l]) => [`fund:${v}`, `${l} (fund)`]),
+                    ...o.members,
+                  ].map(([v, l]) => (
+                    <label
+                      key={v}
+                      className='grid grid-cols-[1fr_9rem] items-center gap-2'>
+                      <span>{l}</span>
+                      <input
+                        className='input'
+                        name={`amt_${v}`}
+                        inputMode='decimal'
+                        placeholder='₹ 0'
+                      />
+                    </label>
+                  ))}
+                  <label className='flex gap-2'>
+                    <input type='checkbox' name='verified' /> I have checked
+                    these payments (mark verified)
+                  </label>
+                </ActionForm>
+              </Modal>
+            )}
+            {p.status !== "cancelled" && (
+              <>
+                <TxnDialog
+                  o={o}
+                  label='Record a payment'
+                  preset={{ purchase_id: p.id, type: "advance" }}
+                  types={[
+                    "advance",
+                    "member_transfer",
+                    "fund_purchase",
+                    "supplier_refund",
+                  ]}
+                />
+              </>
+            )}
+          </>
+        }>
+        <Table
+          rows={d.contributors}
+          empty={
+            c.can("finance.view") || d.sharesVisible
+              ? "No payments recorded."
+              : "Individual contributions are visible to finance officers. None of yours are recorded here."
+          }
+          cols={[
+            {
+              h: "Contributor",
+              cell: (r: any) =>
+                r.member_id ? (
+                  <Link className='link' href={`/members/${r.member_id}`}>
+                    {r.holder}
+                  </Link>
+                ) : (
+                  r.holder
+                ),
+            },
+            { h: "Bears", num: true, cell: (r: any) => money(r.contributed) },
+            { h: "Returned", num: true, cell: (r: any) => money(r.returned) },
+            {
+              h: "Still owed",
+              num: true,
+              cell: (r: any) => <b>{money(r.outstanding)}</b>,
+            },
+          ]}
+        />
       </Panel>
 
-      <Panel title="Transactions and payment proof"><TxnTable rows={d.txns} empty="No transactions for this purchase that you can see." /></Panel>
-
-      <Panel title="Invoices and documents" actions={<Uploader entity="purchase" entityId={p.id} categories={[["invoice", "Invoice"], ["quotation", "Quotation"], ["payment_proof", "Payment proof"], ["other", "Other"]]} />}>
-        <Attachments items={d.files} empty="No invoice attached" removable />
+      <Panel title='Transactions and payment proof'>
+        <TxnTable
+          rows={d.txns}
+          empty='No transactions for this purchase that you can see.'
+        />
       </Panel>
 
-      <Panel title="Reimbursement claims" actions={c.can("finance.view") && <Link className="link" href="/reimbursements">Manage claims</Link>}>
-        <Table rows={d.claims} empty="Not included in any claim yet." cols={[
-          { h: "Claim", cell: (r: any) => <Link className="link" href={`/reimbursements/${r.id}`}>{r.claim_no}</Link> },
-          { h: "Stage", cell: (r: any) => <Badge value={r.stage} /> },
-          { h: "Claimed for this purchase", num: true, cell: (r: any) => money(r.claimed_paise) },
-        ]} />
+      <Panel
+        title='Invoices and documents'
+        actions={
+          <>
+            <Uploader
+              entity='purchase'
+              entityId={p.id}
+              categories={[["invoice", "PDF bill"]]}
+              accept='application/pdf,.pdf'
+              label='Add PDF bill'
+            />
+            <Uploader
+              entity='purchase'
+              entityId={p.id}
+              categories={[
+                ["quotation", "Quotation"],
+                ["payment_proof", "Payment proof"],
+                ["other", "Other"],
+              ]}
+              label='Add other document'
+            />
+          </>
+        }>
+        <Attachments items={d.files} empty='No invoice attached' removable />
+      </Panel>
+
+      <Panel
+        title='Reimbursement claims'
+        actions={
+          c.can("finance.view") && (
+            <Link className='link' href='/reimbursements'>
+              Manage claims
+            </Link>
+          )
+        }>
+        <Table
+          rows={d.claims}
+          empty='Not included in any claim yet.'
+          cols={[
+            {
+              h: "Claim",
+              cell: (r: any) => (
+                <Link className='link' href={`/reimbursements/${r.id}`}>
+                  {r.claim_no}
+                </Link>
+              ),
+            },
+            { h: "Stage", cell: (r: any) => <Badge value={r.stage} /> },
+            {
+              h: "Claimed for this purchase",
+              num: true,
+              cell: (r: any) => money(r.claimed_paise),
+            },
+          ]}
+        />
       </Panel>
     </>
   );

@@ -124,8 +124,8 @@ begin
   select jsonb_agg(jsonb_build_object('item_id',id,'qty',qty,'stock',true)) into lines from ims.purchase_items where purchase_id=po3;
   perform ims.receive_items(po3, lines, today-28);
 
-  -- PO 4: offline, fully from the common fund
-  po4 := ims.save_purchase(jsonb_build_object('purchase_date',today-25,'supplier_id',s_local,'mode','offline','project_id',p_lf,'requested_by',m[4],'payment_method','Cash','is_demo',true,
+  -- PO 4: cash on delivery, fully from the common fund
+  po4 := ims.save_purchase(jsonb_build_object('purchase_date',today-25,'supplier_id',s_local,'mode','cod','project_id',p_lf,'requested_by',m[4],'payment_method','Cash','is_demo',true,
     'invoice_no','DEMO-INV-004','items',jsonb_build_array(jsonb_build_object('name','Wires, solder and heat shrink','qty',1,'unit_price_paise',115000))));
   perform ims.set_purchase_status(po4,'approved'); perform ims.set_purchase_status(po4,'ordered');
   perform ims.post_txn(jsonb_build_object('type','fund_purchase','fund_id',fund,'purchase_id',po4,'amount_paise',115000,'occurred_at',now()-interval '25 days','method','Cash','is_demo',true));
@@ -137,7 +137,7 @@ begin
     'items',jsonb_build_array(jsonb_build_object('name','3S LiPo battery','component_id',c_lipo,'bom_entry_id',b_lipo,'qty',2,'unit_price_paise',165000)))), 'awaiting_approval');
 
   -- PO 6: reconstructed history with no invoice or proof, payment still unverified
-  po6 := ims.save_purchase(jsonb_build_object('purchase_date',today-160,'supplier_id',s_local,'mode','offline','requested_by',m[10],'is_historical',true,'is_demo',true,
+  po6 := ims.save_purchase(jsonb_build_object('purchase_date',today-160,'supplier_id',s_local,'mode','cod','requested_by',m[10],'is_historical',true,'is_demo',true,
     'notes','Reconstructed from memory','items',jsonb_build_array(jsonb_build_object('name','Acrylic sheets','qty',3,'unit_price_paise',25000))));
   perform ims.post_txn(jsonb_build_object('type','advance','sender_id',m[10],'purchase_id',po6,'amount_paise',75000,'occurred_at',now()-interval '160 days','method','Cash','is_historical',true,'is_demo',true,'verified',false));
 
