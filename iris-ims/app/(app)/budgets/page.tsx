@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ctx } from "@/lib/auth";
 import { money, fmtDate, todayIST } from "@/lib/format";
-import { PageHeader, Panel, Stats, Table, Badge } from "@/components/ui";
+import { PageHeader, Panel, Stats, Table, Badge, NoAccess } from "@/components/ui";
 import { FormDialog } from "@/components/form";
 
 export default async function BudgetsPage() {
@@ -40,6 +40,11 @@ export default async function BudgetsPage() {
          coalesce(bom.estimate,0)::bigint as bom_estimate_paise,
          coalesce(bom.to_buy,0)::bigint as bom_to_buy_paise
        from ims.projects p
+       left join lateral (
+         select sum(pm.paid_paise)::bigint as amount
+         from ims.purchases po join ims.purchase_money pm on pm.purchase_id=po.id
+         where po.project_id=p.id
+       ) spent on true
        left join lateral (
          select sum(round(b.required_qty * b.est_unit_cost_paise))::bigint as estimate,
                 sum(round(b.shortage_qty * b.est_unit_cost_paise))::bigint as to_buy

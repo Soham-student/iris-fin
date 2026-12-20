@@ -17,7 +17,8 @@ import { TxnTable } from "@/components/txn";
 import { TxnDialog } from "@/components/txn-dialog";
 import { SplitPurchase } from "@/components/split-purchase";
 import { money, fmtDate, nice, qty, todayIST } from "@/lib/format";
-import { options, txnQuery, type Txn } from "@/lib/queries";
+import { options, reimbursements, txnQuery, type Txn } from "@/lib/queries";
+import { ReimbursementSteps } from "@/components/reimbursements";
 import { txnOptions } from "@/lib/txn-options";
 import { attachmentsFor } from "@/lib/attachments";
 import { invoiceStatus, reimbStatus } from "@/lib/status";
@@ -59,6 +60,7 @@ export default async function Purchase({
       ),
       sharers: await q("select member_id, full_name from ims.bill_participants($1)", [p.id]),
       allMembers: await options.members(q),
+      mine: (await reimbursements(q, { member: c.me.id, purchase: p.id }))[0],
       txns: await q<Txn>(sql, args),
       files: await attachmentsFor(q, "purchase", p.id),
       claims: await q(
