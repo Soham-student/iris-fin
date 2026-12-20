@@ -65,7 +65,7 @@ export function Money({ v, strong }: { v: number; strong?: boolean }) {
 }
 
 export type Col<T> = { h: React.ReactNode; cell: (row: T) => React.ReactNode; num?: boolean; hide?: boolean };
-export function Table<T>({ cols, rows, empty = "Nothing here yet." }: { cols: Col<T>[]; rows: T[]; empty?: React.ReactNode }) {
+export function Table<T>({ cols, rows, empty = "Nothing here yet.", rowKey }: { cols: Col<T>[]; rows: T[]; empty?: React.ReactNode; rowKey?: (row: T) => string }) {
   if (!rows.length) return <div className="px-3 py-10 text-center text-muted">{empty}</div>;
   const shown = cols.filter((c) => !c.hide);
   return (
@@ -136,8 +136,9 @@ export function NoAccess({ title }: { title: string }) {
 
 const NOTICES: Record<string, [string, string]> = {
   requested: ["ok", "Request submitted. Finance will check your payment, and you can follow its progress here."],
+  created_login: ["ok", "Member added and login created (no email sent). They can sign in with Google right away, or click “Copy setup link” below to share a one-time password setup link."],
   invited: ["ok", "Member added. An email with a link to set their password has been sent."],
-  invite_failed: ["warn", "Member added, but the set-password email could not be sent."],
+  invite_failed: ["warn", "Member added, but the login could not be created automatically."],
   deleted: ["ok", "Member deleted."],
   login_left: ["warn", "Member deleted, but their login could not be removed. Delete it in Supabase → Authentication → Users."],
 };
@@ -149,7 +150,7 @@ export function Notice({ search }: { search: Search }) {
   return (
     <p role="status" className={`mb-4 rounded-lg border px-4 py-3 ${tone}`}>
       {n[1]}
-      {search.notice === "invite_failed" && search.why ? <span className="block text-muted">{search.why.slice(0, 200)} Use “Send set-password email” below to try again.</span> : null}
+      {search.notice === "invite_failed" && search.why ? <span className="block text-muted">{search.why.slice(0, 200)} Use “Copy setup link” below to try again.</span> : null}
     </p>
   );
 }

@@ -7,7 +7,8 @@ const NOTES: Record<string, string> = {
   unlinked: "This login is not linked to a club member. Ask an administrator.",
   google_denied: "Google sign-in was not allowed. Use the Google account with the email your administrator added, or sign in with your password.",
   google_failed: "Could not start Google sign-in. Try again, or use your password.",
-  link_expired: "That link has expired or was already used. Use “Forgot password?” to get a new one.",
+  link_expired: "That link has expired or was already used. Ask an administrator for a new setup link.",
+  password_set: "Your password has been saved. Sign in with your email and new password (or Google).",
 };
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {

@@ -3,12 +3,22 @@ import { createHash, randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireSession } from "@/lib/auth";
+import { requireSession, requireSessionNoMfa } from "@/lib/auth";
 import { pool, withUser } from "@/lib/db";
 import { friendly } from "@/lib/errors";
 import { handlers, type Result } from "@/lib/handlers";
 import { adminClient, userClient, BUCKET } from "@/lib/supabase";
 import { appUrl } from "@/lib/url";
+import {
+  clearMfaVerifiedCookie,
+  confirmMfaSetup,
+  getMfaStatus,
+  lookupAuthToken,
+  markTokenUsed,
+  resetMfa,
+  setMfaVerifiedCookie,
+  verifyMfaCode,
+} from "@/lib/inhouse-auth";
 
 export type State = {
   ok?: string;
@@ -65,6 +75,7 @@ export async function login(_prev: State, form: FormData): Promise<State> {
       await userClient()
     ).auth.signInWithPassword({ email, password });
     if (error) return { error: "Wrong email or password." };
+    await clearMfaVerifiedCookie();
     if (data.user)
       await withUser(data.user.id, (q) =>
         q("select ims.log_auth_event($1)", ["sign_in"]),
@@ -73,6 +84,92 @@ export async function login(_prev: State, form: FormData): Promise<State> {
     return { error: friendly(e) };
   }
   redirect("/");
+}
+
+export async function completeSetup(_prev: State, form: FormData): Promise<State> {
+  const token = String(form.get("token") ?? "").trim();
+  const pw = String(form.get("password") ?? "");
+  const confirm = String(form.get("confirm") ?? "");
+  if (pw.length < 10) return { error: "Use at least 10 characters." };
+  if (pw !== confirm) return { error: "The two passwords do not match." };
+  try {
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "local";
+    if (!(await allowed(`setup-ip:${ip}`, 30, 600)))
+      return { error: "Too many attempts. Try again in a few minutes." };
+    const row = await lookupAuthToken(token);
+    if (!row) return { error: "This link has expired or was already used. Ask an administrator for a new link." };
+    if (!row.auth_user_id) {
+      if (!row.email) return { error: "No email address is set on this member record." };
+      const admin = adminClient();
+      const { data, error } = await admin.auth.admin.createUser({
+        email: row.email,
+        password: pw,
+        email_confirm: true,
+      });
+      if (error || !data.user) return { error: error?.message ?? "Could not create login." };
+      await pool().query("update ims.members set auth_user_id=$1 where id=$2", [data.user.id, row.member_id]);
+    } else {
+      const { error } = await adminClient().auth.admin.updateUserById(row.auth_user_id, {
+        password: pw,
+        email_confirm: true,
+      });
+      if (error) return { error: error.message };
+    }
+    await markTokenUsed(row.id);
+  } catch (e) {
+    return { error: friendly(e) };
+  }
+  redirect("/login?notice=password_set");
+}
+
+export async function verifyMfa(_prev: State, form: FormData): Promise<State> {
+  const session = await requireSessionNoMfa();
+  const code = String(form.get("code") ?? "").trim();
+  if (!code) return { error: "Enter the 6-digit code from your authenticator app." };
+  try {
+    if (!(await allowed(`mfa:${session.uid}`, 10, 300)))
+      return { error: "Too many attempts. Wait a few minutes and try again." };
+    const res = await verifyMfaCode(session.me.id, code);
+    if (!res.ok) return { error: "Invalid code. Check your authenticator app and try again." };
+    await setMfaVerifiedCookie(session.uid);
+  } catch (e) {
+    return { error: friendly(e) };
+  }
+  redirect("/");
+}
+
+export async function confirmMfaAction(_prev: State, form: FormData): Promise<State> {
+  const session = await requireSessionNoMfa();
+  const code = String(form.get("code") ?? "").trim();
+  if (!code) return { error: "Enter the 6-digit code from your authenticator app." };
+  try {
+    if (!(await allowed(`mfa-setup:${session.uid}`, 10, 300)))
+      return { error: "Too many attempts. Wait a few minutes and try again." };
+    const recovery = await confirmMfaSetup(session.me.id, code);
+    if (!recovery) return { error: "That code did not match. Check the time on your phone and try again." };
+    await setMfaVerifiedCookie(session.uid);
+    revalidatePath("/", "layout");
+    return {
+      ok: "Authenticator app enabled.",
+      secret: recovery.join("\n"),
+    };
+  } catch (e) {
+    return { error: friendly(e) };
+  }
+}
+
+export async function disableMfaAction(): Promise<State> {
+  const session = await requireSession();
+  try {
+    const status = await getMfaStatus(session.me.id);
+    if (status.required) return { error: "Your club requires two-factor authentication, so it cannot be turned off." };
+    await resetMfa(session.me.id);
+    await clearMfaVerifiedCookie();
+    revalidatePath("/", "layout");
+    return { ok: "Authenticator app turned off." };
+  } catch (e) {
+    return { error: friendly(e) };
+  }
 }
 
 export async function requestReset(_prev: State, form: FormData): Promise<State> {

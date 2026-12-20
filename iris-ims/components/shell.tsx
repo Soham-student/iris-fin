@@ -129,8 +129,7 @@ export function Shell({
   children: React.ReactNode;
 }) {
   const path = usePathname();
-  const nav = navFor((p) => perms.includes("*") || perms.includes(p), active);
-  const here = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const canManageSuppliers = perms.includes("*") || perms.includes("purchases.manage");
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [dark, setDark] = useState(false);
