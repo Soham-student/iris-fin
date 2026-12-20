@@ -9,6 +9,8 @@ import {
 } from "@/components/form";
 import { money, nice } from "@/lib/format";
 import { lookups } from "@/lib/queries";
+import { getMfaStatus } from "@/lib/inhouse-auth";
+import { MfaSettingsPanel } from "@/components/mfa-settings";
 import { IMPORT_COLUMNS } from "@/lib/importer";
 
 const PERMS: [string, string][] = [
@@ -72,6 +74,11 @@ export default async function SettingsPage({
     look: await lookups(q),
   }));
   const st = d.settings;
+  let mfa = { enabled: false, required: false, recoveryLeft: 0 };
+  try {
+    const ms = await getMfaStatus(c.me.id);
+    mfa = { enabled: ms.enabled, required: ms.required, recoveryLeft: ms.recoveryLeft };
+  } catch {}
   const roleBody = (r: any = {}) => (
     <>
       <Inputs
@@ -110,32 +117,41 @@ export default async function SettingsPage({
       />
 
       {tab === "account" && (
-        <Panel title='Change password'>
-          <ActionForm
-            action='changePassword'
-            submit='Change password'
-            className='max-w-sm p-3'>
-            <p className='text-muted'>Signed in as {c.email}</p>
-            <Inputs
-              fields={[
-                {
-                  name: "password",
-                  label: "New password",
-                  type: "password",
-                  required: true,
-                  full: true,
-                },
-                {
-                  name: "confirm",
-                  label: "Repeat new password",
-                  type: "password",
-                  required: true,
-                  full: true,
-                },
-              ]}
+        <>
+          <Panel title='Authenticator app (2FA)'>
+            <MfaSettingsPanel
+              enabled={mfa.enabled}
+              required={mfa.required}
+              recoveryLeft={mfa.recoveryLeft}
             />
-          </ActionForm>
-        </Panel>
+          </Panel>
+          <Panel title='Change password'>
+            <ActionForm
+              action='changePassword'
+              submit='Change password'
+              className='max-w-sm p-3'>
+              <p className='text-muted'>Signed in as {c.email}</p>
+              <Inputs
+                fields={[
+                  {
+                    name: "password",
+                    label: "New password",
+                    type: "password",
+                    required: true,
+                    full: true,
+                  },
+                  {
+                    name: "confirm",
+                    label: "Repeat new password",
+                    type: "password",
+                    required: true,
+                    full: true,
+                  },
+                ]}
+              />
+            </ActionForm>
+          </Panel>
+        </>
       )}
 
       {tab === "organisation" && (
@@ -221,6 +237,14 @@ export default async function SettingsPage({
                     "Club policy: every member may open payment screenshots",
                   type: "checkbox",
                   value: st.proofs_visible_to_all,
+                  full: true,
+                },
+                {
+                  name: "require_mfa",
+                  label:
+                    "Require authenticator app (2FA) for all members",
+                  type: "checkbox",
+                  value: st.require_mfa,
                   full: true,
                 },
               ]}

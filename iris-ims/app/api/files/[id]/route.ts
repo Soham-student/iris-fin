@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getVerifiedSession } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { adminClient, BUCKET } from "@/lib/supabase";
 
 /** The only way to read a stored file: permission is checked, then a link valid for 60 seconds is issued. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getSession();
-  if (!session?.me) return new NextResponse("Sign in first", { status: 401 });
+  const session = await getVerifiedSession();
+  if (!session) return new NextResponse("Sign in first", { status: 401 });
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new NextResponse("Not found", { status: 404 });
   // Row level security hides documents this person may not open, so "not allowed" looks like "not found".

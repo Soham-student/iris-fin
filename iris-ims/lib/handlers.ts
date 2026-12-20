@@ -7,6 +7,7 @@ import { readRows } from "./sheet";
 import { runImport } from "./importer";
 import { demoFiles } from "./demo-files";
 import { appUrl } from "./url";
+import { createAuthToken, resetMfa } from "./inhouse-auth";
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 export type Result = {
@@ -116,20 +117,24 @@ async function createLogin(s: Session, memberId: string, email: string) {
   return pw;
 }
 
-/** Creates the login and emails the person a link to choose their own password. Nothing is created if the email cannot be sent. */
-async function sendInvite(s: Session, memberId: string, email: string) {
+/** Creates the login silently (no email sent) so the member can sign in with Google OAuth or an in-house setup link. */
+async function ensureAuthUser(s: Session, memberId: string, email: string): Promise<string> {
   const admin = adminClient();
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: `${appUrl()}/auth/confirm`,
+  const pw = password();
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password: pw,
+    email_confirm: true,
   });
   if (error || !data.user)
-    throw new Error(error?.message ?? "Could not send the invitation.");
+    throw new Error(error?.message ?? "Could not create the login.");
   try {
     await db(s, (q) => q("select ims.link_login($1,$2)", [memberId, data.user.id]));
   } catch (e) {
     await admin.auth.admin.deleteUser(data.user.id);
     throw e;
   }
+  return data.user.id;
 }
 
 const txnPayload = (f: FormData, s: Session) => {
@@ -538,8 +543,8 @@ export const handlers: Record<string, Handler> = {
     const email = str(f, "email")?.toLowerCase();
     if (!email) return { redirect: `/members/${id}` };
     try {
-      await sendInvite(s, id, email);
-      return { redirect: `/members/${id}?notice=invited` };
+      await ensureAuthUser(s, id, email);
+      return { redirect: `/members/${id}?notice=created_login` };
     } catch (e: any) {
       // the member is saved either way; the person adding them can retry from the profile
       return { redirect: `/members/${id}?notice=invite_failed&why=${encodeURIComponent(String(e?.message ?? "").slice(0, 200))}` };
@@ -604,19 +609,29 @@ export const handlers: Record<string, Handler> = {
     const id = req(f, "member_id");
     const m = await loginTarget(s, id);
     if (!m.email) throw new Error("Add an email address to this member first.");
-    if (m.auth_user_id) throw new Error("This member already has a login.");
-    await sendInvite(s, id, m.email);
-    return { message: `Set-password email sent to ${m.email}` };
+    if (!m.auth_user_id) await ensureAuthUser(s, id, m.email);
+    const link = await createAuthToken(id, "setup", s.me.id, 24);
+    return {
+      message: "One-time setup link created (expires in 24 hours).",
+      secret: `${m.email}\nOne-time setup link (valid 24 hours):\n${link}`,
+    };
   },
   async resetByEmail(f, s) {
-    const m = await loginTarget(s, req(f, "member_id"));
+    const id = req(f, "member_id");
+    const m = await loginTarget(s, id);
     if (!m.email) throw new Error("Add an email address to this member first.");
-    if (!m.auth_user_id) throw new Error("This member has no login yet. Send the set-password email instead.");
-    const { error } = await adminClient().auth.resetPasswordForEmail(m.email, {
-      redirectTo: `${appUrl()}/auth/confirm`,
-    });
-    if (error) throw new Error(error.message);
-    return { message: `Password reset email sent to ${m.email}` };
+    if (!m.auth_user_id) await ensureAuthUser(s, id, m.email);
+    const link = await createAuthToken(id, "reset", s.me.id, 24);
+    return {
+      message: "One-time password reset link created (expires in 24 hours).",
+      secret: `${m.email}\nOne-time reset link (valid 24 hours):\n${link}`,
+    };
+  },
+  async resetMemberMfa(f, s) {
+    const id = req(f, "member_id");
+    await loginTarget(s, id);
+    await resetMfa(id);
+    return { message: "Two-factor authentication reset for this member." };
   },
   async deleteMember(f, s) {
     must(s, "members.manage");
@@ -838,6 +853,7 @@ export const handlers: Record<string, Handler> = {
       max_file_mb: number(f, "max_file_mb"),
       proofs_visible_to_all: bool(f, "proofs_visible_to_all"),
       member_totals_visible: bool(f, "member_totals_visible"),
+      require_mfa: bool(f, "require_mfa"),
       fy_start_month: number(f, "fy_start_month"),
       ay_start_month: number(f, "ay_start_month"),
     };

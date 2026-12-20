@@ -7,6 +7,7 @@ import { Uploader } from "@/components/attachments";
 import { TxnTable, TxnFilters } from "@/components/txn";
 import { money, fmtDate } from "@/lib/format";
 import { lookups, options, txnQuery, type Txn } from "@/lib/queries";
+import { getMfaStatus } from "@/lib/inhouse-auth";
 import { memberFields } from "../fields";
 
 export default async function Member({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
@@ -38,6 +39,10 @@ export default async function Member({ params, searchParams }: { params: Promise
   });
   if (!d) notFound();
   const { m, totals: t } = d;
+  let mfaEnabled = false;
+  try {
+    mfaEnabled = (await getMfaStatus(m.id)).enabled;
+  } catch {}
   const manage = c.can("members.manage");
   const val = (v: number | undefined) => (t ? money(v) : "Private");
   const teamNames = d.look.departments.filter(([v]) => d.teams.includes(v)).map(([, l]) => l).join(", ");
@@ -65,8 +70,13 @@ export default async function Member({ params, searchParams }: { params: Promise
             {m.auth_user_id ? "Reset password" : "Create login"}
           </ActionButton>
           {m.auth_user_id
-            ? <ActionButton action="resetByEmail" hidden={{ member_id: m.id }} confirm="Email this member a link to choose a new password?">Email password reset</ActionButton>
-            : <ActionButton action="inviteMember" hidden={{ member_id: m.id }}>Send set-password email</ActionButton>}
+            ? <ActionButton action="resetByEmail" hidden={{ member_id: m.id }}>Copy reset link</ActionButton>
+            : <ActionButton action="inviteMember" hidden={{ member_id: m.id }}>Copy setup link</ActionButton>}
+          {mfaEnabled && (
+            <ActionButton action="resetMemberMfa" hidden={{ member_id: m.id }} confirm="Reset this member's authenticator app (2FA)? They will need to set it up again.">
+              Reset 2FA
+            </ActionButton>
+          )}
           {!own && (!d.elevated || c.can("roles.manage")) && (
             <ActionButton action="deleteMember" hidden={{ member_id: m.id }} className="btn text-[var(--bad)]"
               confirm={`Permanently delete ${m.full_name}? This cannot be undone. A member who has purchases, payments, stock or documents on record cannot be deleted: archive them instead.`}>
@@ -91,7 +101,7 @@ export default async function Member({ params, searchParams }: { params: Promise
 
       <Panel title="Details">
         <Details rows={[["Department", m.department], ["Year", m.year_of_study], ["Batch", m.batch], ["Teams", teamNames], ["Joined", fmtDate(m.joined_on)],
-          ["Roll number", m.roll_no], ["Email", m.email], ["Phone", m.phone], ["Roles", d.roles.filter((r: any) => r.has).map((r: any) => r.name).join(", ")], ["Login", m.auth_user_id ? "Created" : "None"]]} />
+          ["Roll number", m.roll_no], ["Email", m.email], ["Phone", m.phone], ["Roles", d.roles.filter((r: any) => r.has).map((r: any) => r.name).join(", ")], ["Login", m.auth_user_id ? "Created" : "None"], ["Authenticator app (2FA)", manage || m.id === c.me.id ? (mfaEnabled ? "Enabled" : "Off") : "Private"]]} />
       </Panel>
 
       {!seesHistory ? <Panel><p className="p-3 text-muted">Transaction history and payment proofs are visible only to this member and finance officers.</p></Panel> : <>

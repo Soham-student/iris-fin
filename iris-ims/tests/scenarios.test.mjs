@@ -269,6 +269,14 @@ test("a member sees only the purchases, claims and files they are part of; admin
   await sys("update ims.roles set permissions = array_remove(permissions,'purchases.request') where name='General Member'");
 });
 
+test("2FA: an administrator can save the setting, and nobody can read secrets or setup links", async () => {
+  const set = (who, on) => as(who, "update ims.settings set require_mfa=$1 where true returning id", [on]);
+  assert.equal((await set("admin", true)).length, 1);
+  assert.equal((await set("a", false)).length, 0);
+  await set("admin", false);
+  for (const t of ["mfa_totp", "auth_tokens"]) await assert.rejects(as("admin", `select * from ims.${t}`), /permission denied/);
+});
+
 test("a plain member is read-only: no purchases, stock or BOM writes, but own payments still work", async () => {
   const item = JSON.stringify({ supplier_id: supplier, items: [{ name: "Part", qty: 1, unit_price_paise: 100 }] });
   await assert.rejects(as("c", "select ims.save_purchase($1)", [item]), /permission/);

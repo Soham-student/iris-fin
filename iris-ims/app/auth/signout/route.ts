@@ -23,6 +23,8 @@ export async function POST(request: NextRequest) {
     // the cookies are cleared below either way
   }
   const response = NextResponse.redirect(new URL("/login", request.url), 303);
-  for (const { name } of store.getAll()) if (name.startsWith("sb-")) response.cookies.set(name, "", { maxAge: 0, path: "/" });
+  for (const { name } of store.getAll())
+    if (name.startsWith("sb-") || name === "ims_mfa_ok")
+      response.cookies.set(name, "", { maxAge: 0, path: "/" });
   return response;
 }

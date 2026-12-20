@@ -107,7 +107,7 @@ export function Pager({ search, total, path }: { search: Search; total: number; 
 
 export function Tabs({ tabs, current }: { tabs: { id: string; label: string; href: string }[]; current: string }) {
   return (
-    <nav className="mb-4 flex gap-4 overflow-x-auto border-b border-line">
+    <nav className="mb-4 flex gap-4 overflow-x-auto overflow-y-hidden border-b border-line">
       {tabs.map((t) => (
         <Link key={t.id} href={t.href} className={`-mb-px whitespace-nowrap border-b-2 px-0.5 py-2 transition-colors ${t.id === current ? "border-accent font-medium text-text" : "border-transparent text-muted hover:text-text"}`}>
           {t.label}
@@ -136,8 +136,9 @@ export function NoAccess({ title }: { title: string }) {
 
 const NOTICES: Record<string, [string, string]> = {
   requested: ["ok", "Request submitted. Finance will check your payment, and you can follow its progress here."],
+  created_login: ["ok", "Member added and login created (no email sent). They can sign in with Google right away, or click “Copy setup link” below to share a one-time password setup link."],
   invited: ["ok", "Member added. An email with a link to set their password has been sent."],
-  invite_failed: ["warn", "Member added, but the set-password email could not be sent."],
+  invite_failed: ["warn", "Member added, but the login could not be created automatically."],
   deleted: ["ok", "Member deleted."],
   login_left: ["warn", "Member deleted, but their login could not be removed. Delete it in Supabase → Authentication → Users."],
 };
@@ -149,7 +150,7 @@ export function Notice({ search }: { search: Search }) {
   return (
     <p role="status" className={`mb-4 rounded-lg border px-4 py-3 ${tone}`}>
       {n[1]}
-      {search.notice === "invite_failed" && search.why ? <span className="block text-muted">{search.why.slice(0, 200)} Use “Send set-password email” below to try again.</span> : null}
+      {search.notice === "invite_failed" && search.why ? <span className="block text-muted">{search.why.slice(0, 200)} Use “Copy setup link” below to try again.</span> : null}
     </p>
   );
 }

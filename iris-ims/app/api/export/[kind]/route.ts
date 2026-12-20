@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getVerifiedSession } from "@/lib/auth";
 import { withUser, type Q } from "@/lib/db";
 import { txnQuery, parties, type Txn } from "@/lib/queries";
 import { toCsv, toXlsx } from "@/lib/sheet";
@@ -51,8 +51,8 @@ const file = (body: string | Buffer, name: string, type: string) =>
   new NextResponse(body as any, { headers: { "Content-Type": type, "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store" } });
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ kind: string }> }) {
-  const session = await getSession();
-  if (!session?.me) return new NextResponse("Sign in first", { status: 401 });
+  const session = await getVerifiedSession();
+  if (!session) return new NextResponse("Sign in first", { status: 401 });
   const { kind } = await params;
   const search = Object.fromEntries(request.nextUrl.searchParams);
   const format = search.format ?? "csv";

@@ -113,26 +113,20 @@ Add a member on the **Members** page, with an email address. New members start a
 
 - **Create login** (member's page) shows a temporary password once. Give it to them and ask them to change it.
 - **Create missing logins** (Members page) does the same for everyone who has none.
-- Adding a member **with an email address** automatically emails them a link to set their password. The
-  member's page also has **Send set-password email** (no login yet) or **Email password reset** (has a login).
-  Emails need:
-  - your own SMTP service (Authentication → Email → SMTP). Supabase's built-in mailer is for testing and will not
-    reach ordinary members;
-  - the **Invite user** email template changed so its link is
-    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite`;
-  - the **Reset password** template changed the same way, with `&type=recovery`.
+- Adding a member **with an email address** creates their login. No email is sent: use **Copy setup link** (or **Copy
+  reset link** later) on their page and share it with them. A link works once, for 24 hours.
+- **Two-factor sign-in (2FA)**: anyone can turn it on under Settings → My account. Settings → Organisation can require it
+  for everyone. **Reset 2FA** on a member's page is for a lost phone.
+  Set `MFA_SECRET_KEY` (a long random value) before anyone turns 2FA on, and never change it: it encrypts their codes.
+  Without it the Supabase service key is used, and changing that key would lock out everyone who has 2FA.
 
 - **Delete** (member's page, administrators) removes a member who has no purchases, payments, stock or documents
   on record, together with their login. You cannot delete yourself or the last administrator. Members with
   history must be set to *Archived* instead, so financial records are never lost.
 
-  Migrations 0009 (claims before payment), 0010 (delete member), both 0011 files (read-only members; members see only their own records), 0012 (events and club budget) and 0013 (per-bill contributions) must be applied: `npm run db:migrate`.
+  Migrations 0009 (claims before payment), 0010 (delete member), both 0011 files (read-only members; members see only their own records), 0012 (events and club budget), 0013 (per-bill contributions), 0014 (setup links and 2FA) and 0015 (saving the 2FA setting) must be applied: `npm run db:migrate`.
 
-  Some mail scanners open links before the person does, which uses them up. If that happens, use a temporary
-  password instead.
-
-People can also use **Forgot password?** on the sign-in page. The email link opens `/auth/confirm` (one button, so mail
-scanners cannot use the link up) and then `/set-password`.
+**Forgot password?** on the sign-in page tells people to ask an administrator for a reset link.
 
 **Sign in with Google** works only for members who already have a login, with the same email address (sign-ups
 stay off). One-time setup: create an OAuth client in Google Cloud (authorised redirect URI:
