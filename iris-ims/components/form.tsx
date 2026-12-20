@@ -56,7 +56,7 @@ export function Message({ state }: { state: State }) {
       {state.secret && (
         <div className="rounded-md border border-accent bg-accent-soft p-2.5">
           <p className="mb-1 font-medium">Copy this now. It will not be shown again.</p>
-          <pre className="whitespace-pre-wrap break-all text-[12px] select-all">{state.secret}</pre>
+          <pre className="whitespace-pre-wrap break-all text-[12.5px] select-all">{state.secret}</pre>
         </div>
       )}
     </>
@@ -92,7 +92,7 @@ function DialogForm({ action, fields = [], hidden, submit, children, close }: an
   const { state, onSubmit, busy } = useKeptAction();
   useEffect(() => { if (state.ok && !state.secret) close(); }, [state, close]);
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-3 p-4">
+    <form onSubmit={onSubmit} className="flex flex-col gap-4 p-5">
       <HiddenInputs action={action} hidden={hidden} state={state} />
       <Inputs fields={fields} />
       {children}
@@ -118,8 +118,8 @@ export function Modal({ label, title, className = "btn", wide, children }: { lab
       <button type="button" className={className} onClick={() => setOpen(true)}>{label}</button>
       {open && (
         <dialog ref={ref} className={wide ? "wide" : ""} onClose={close}>
-          <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-            <h3 className="font-semibold">{title}</h3>
+          <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+            <h3 className="text-[16px] font-semibold">{title}</h3>
             <button type="button" className="btn btn-sm" onClick={close} aria-label="Close">✕</button>
           </div>
           <CloseModal.Provider value={close}>
@@ -168,8 +168,8 @@ export function ActionButton({ action, hidden, children, confirm, className = "b
     <form className="inline-flex flex-col items-start" onSubmit={(e) => { if (confirm && !window.confirm(confirm)) return e.preventDefault(); onSubmit(e); }}>
       <HiddenInputs action={action} hidden={hidden} state={state} />
       <button className={className} disabled={busy}>{busy ? "…" : children}</button>
-      {state.error && <span role="alert" className="max-w-64 whitespace-normal text-[11.5px] text-[var(--bad)]">{state.error}</span>}
-      {state.secret && <pre className="mt-1 max-w-80 whitespace-pre-wrap break-all rounded border border-accent p-1.5 text-[11.5px] select-all">{state.secret}</pre>}
+      {state.error && <span role="alert" className="max-w-64 whitespace-normal text-[12.5px] text-[var(--bad)]">{state.error}</span>}
+      {state.secret && <pre className="mt-1 max-w-80 whitespace-pre-wrap break-all rounded border border-accent p-1.5 text-[12.5px] select-all">{state.secret}</pre>}
     </form>
   );
 }
@@ -190,5 +190,5 @@ export function SearchBox({ placeholder = "Search…" }: { placeholder?: string 
     }, 350);
     return () => clearTimeout(t);
   }, [value, router]);
-  return <input className="input max-w-60" type="search" aria-label="Search" placeholder={placeholder} value={value ?? ""} onChange={(e) => setValue(e.target.value)} />;
+  return <input className="input sm:!w-72" type="search" aria-label="Search" placeholder={placeholder} value={value ?? ""} onChange={(e) => setValue(e.target.value)} />;
 }

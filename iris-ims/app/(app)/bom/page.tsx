@@ -242,7 +242,7 @@ export default async function Bom({
                         href={`/inventory/${r.component_id}`}>
                         {r.component_name}
                       </Link>
-                      <div className='text-[11px] text-muted'>
+                      <div className='text-[12.5px] text-muted'>
                         {r.part_id} · {r.category}
                         {r.specs ? ` · ${r.specs}` : ""}
                       </div>
@@ -287,7 +287,7 @@ export default async function Bom({
                     <>
                       {qty(r.ordered_qty)}
                       {r.requested_qty > 0 && (
-                        <div className='text-[11px] text-muted'>
+                        <div className='text-[12.5px] text-muted'>
                           +{qty(r.requested_qty)} requested
                         </div>
                       )}
@@ -334,7 +334,7 @@ export default async function Bom({
                       {r.url && /^https?:\/\//.test(r.url) && (
                         <div>
                           <a
-                            className='link text-[11px]'
+                            className='link text-[12.5px]'
                             href={r.url}
                             target='_blank'
                             rel='noreferrer'>
@@ -405,7 +405,7 @@ function ToPurchase({
       action='bomToPurchase'
       hidden={{ project_id: pid }}
       submit='Create purchase request'
-      className='p-3'>
+      className='p-4'>
       <p className='text-muted'>
         The ticked lines above are copied with their short quantity and
         estimated price.

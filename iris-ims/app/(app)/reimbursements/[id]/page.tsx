@@ -92,7 +92,7 @@ export default async function Claim({ params }: { params: Promise<{ id: string }
 
       {d.plan.length > 0 && (
         <Panel title="Suggested distribution">
-          <ActionForm action="distribute" hidden={{ claim_id: k.id, count: d.plan.length }} submit="Confirm: these amounts have been paid out" className="p-3">
+          <ActionForm action="distribute" hidden={{ claim_id: k.id, count: d.plan.length }} submit="Confirm: these amounts have been paid out" className="p-4">
             <p className="text-muted">Based on what is verified as outstanding. Edit any amount, then confirm only after the money has actually been transferred.</p>
             {d.plan.map((r: any, i: number) => (
               <div key={i} className="grid grid-cols-[1fr_9rem] items-center gap-2 sm:grid-cols-[8rem_1fr_10rem_9rem]">

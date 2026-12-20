@@ -89,14 +89,14 @@ export default async function Contributions({
       )}
       {shown.map((p) => (
         <Panel key={p.key} title={p.name}>
-          <div className='flex flex-wrap gap-x-6 gap-y-1 border-b border-line px-3 py-2 text-[12.5px]'>
+          <div className='flex flex-wrap gap-x-6 gap-y-1 border-b border-line px-4 py-2 text-[12.5px]'>
             <span>Paid in: <b>{money(p.contributed)}</b></span>
             <span>Still to be paid back: <b>{money(p.owed)}</b></span>
             {p.id && <Link className='link' href={`/projects/${p.id}`}>Open</Link>}
           </div>
           {p.bills.map((b: any) => (
             <div key={b.id} className='border-b border-line last:border-b-0'>
-              <div className='flex flex-wrap items-center gap-x-4 gap-y-1 bg-black/[0.02] px-3 py-2 text-[12.5px]'>
+              <div className='flex flex-wrap items-center gap-x-4 gap-y-1 bg-panel-head px-4 py-2.5 text-[12.5px]'>
                 <Link className='link font-medium' href={`/purchases/${b.id}`}>{b.po_no}</Link>
                 <span className='text-muted'>{fmtDate(b.date)}</span>
                 <span>Bill {money(b.total)}</span>
@@ -143,7 +143,7 @@ export default async function Contributions({
         </Panel>
       ))}
       {d.pools.length > 0 && (
-        <p className='mt-2 text-[12px] text-muted'>
+        <p className='mt-2 text-[12.5px] text-muted'>
           Optional pooled deposits are on a <Link className='link' href='/pools'>separate page</Link>.
         </p>
       )}

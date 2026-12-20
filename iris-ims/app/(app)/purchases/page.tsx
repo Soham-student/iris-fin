@@ -94,7 +94,7 @@ export default async function Purchases({
         )}
       </PageHeader>
       <Panel>
-        <div className='flex flex-wrap gap-2 border-b border-line p-2'>
+        <div className='flex flex-wrap gap-2 border-b border-line px-4 py-3'>
           <SearchBox placeholder='Search ID, invoice, supplier, item' />
           <form method='get' className='flex flex-wrap gap-2'>
             {s.q && <input type='hidden' name='q' value={s.q} />}
@@ -121,7 +121,7 @@ export default async function Purchases({
                     href={`/purchases/${r.id}`}>
                     {r.po_no}
                   </Link>
-                  <div className='text-[11px] text-muted'>
+                  <div className='text-[12.5px] text-muted'>
                     {fmtDate(r.purchase_date)}
                   </div>
                 </>
@@ -132,7 +132,7 @@ export default async function Purchases({
               cell: (r: any) => (
                 <>
                   {r.supplier ?? "—"}
-                  <div className='text-[11px] text-muted'>{r.project}</div>
+                  <div className='text-[12.5px] text-muted'>{r.project}</div>
                 </>
               ),
             },
@@ -150,7 +150,7 @@ export default async function Purchases({
               cell: (r: any) => (
                 <>
                   <Badge value={r.status} />
-                  <div className='text-[11px] text-muted'>
+                  <div className='text-[12.5px] text-muted'>
                     {r.delivered_date
                       ? fmtDate(r.delivered_date)
                       : r.expected_date

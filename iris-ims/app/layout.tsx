@@ -1,4 +1,5 @@
 import "@fontsource-variable/inter";
+import "@fontsource-variable/archivo/wdth.css";
 import "./globals.css";
 
 export const metadata = { title: "IRIS Management System", description: "Purchases, money, inventory and projects for IRIS." };

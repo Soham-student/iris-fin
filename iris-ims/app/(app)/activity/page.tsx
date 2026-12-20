@@ -60,7 +60,7 @@ function Changes({ before, after }: { before: any; after: any }) {
       <summary className='link cursor-pointer whitespace-nowrap'>
         {keys.length} field{keys.length > 1 ? "s" : ""}
       </summary>
-      <dl className='mt-1 max-w-md text-[11.5px]'>
+      <dl className='mt-1 max-w-md text-[12.5px]'>
         {keys.map((k) => (
           <div key={k} className='flex gap-1.5'>
             <dt className='text-muted'>{k}</dt>
@@ -115,7 +115,7 @@ export default async function ActivityLog({
         {full && (
           <form
             method='get'
-            className='flex flex-wrap gap-2 border-b border-line p-2'>
+            className='flex flex-wrap gap-2 border-b border-line px-4 py-3'>
             <input
               className='input !w-48'
               name='q'

@@ -315,7 +315,7 @@ export default async function Purchase({
                   ) : (
                     i.name
                   )}
-                  <div className='text-[11px] text-muted'>{i.part_id}</div>
+                  <div className='text-[12.5px] text-muted'>{i.part_id}</div>
                 </>
               ),
             },

@@ -9,7 +9,7 @@ import { options, txnQuery, type Txn, type Opt } from "@/lib/queries";
 
 const CATEGORIES: [string, string][] = [["invoice", "Purchase invoices"], ["payment_proof", "Payment screenshots"], ["quotation", "Supplier quotations"],
   ["reimbursement", "College reimbursement documents"], ["bom", "BOM files"], ["datasheet", "Technical datasheets"], ["project", "Project documentation"], ["photo", "Photos"], ["other", "Other"]];
-const size = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+const size = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`);
 const PATH: Record<string, string> = { member: "members", purchase: "purchases", transaction: "ledger", claim: "reimbursements", project: "projects", component: "inventory" };
 
 export default async function Documents({ searchParams }: { searchParams: Promise<Search> }) {
@@ -52,7 +52,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
       </PageHeader>
       <Stats items={[{ label: c.can("documents.all") ? "Files stored" : "Files you can see", value: d.usage.files }, { label: "Storage used by them", value: size(d.usage.bytes), note: "Thumbnails not counted" }]} />
       <Panel>
-        <div className="flex flex-wrap gap-2 border-b border-line p-2">
+        <div className="flex flex-wrap gap-2 border-b border-line px-4 py-3">
           <SearchBox placeholder="Search file name" />
           <form method="get" className="flex flex-wrap gap-2">
             {s.q && <input type="hidden" name="q" value={s.q} />}

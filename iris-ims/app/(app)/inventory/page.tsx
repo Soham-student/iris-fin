@@ -38,7 +38,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
       ]} />
       <Tabs current={moves ? "movements" : "stock"} tabs={[{ id: "stock", label: "Stock", href: "/inventory" }, { id: "movements", label: "Movement history", href: "/inventory?view=movements" }]} />
       <Panel>
-        <div className="flex flex-wrap gap-2 border-b border-line p-2">
+        <div className="flex flex-wrap gap-2 border-b border-line px-4 py-3">
           <SearchBox placeholder="Search name, part ID, location" />
           {!moves && <form method="get" className="flex flex-wrap items-center gap-2">
             {s.q && <input type="hidden" name="q" value={s.q} />}
@@ -64,7 +64,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
             { h: "Part", cell: (r: any) => (
               <span className="flex items-center gap-2">
                 {r.photo_doc_id && <img loading="lazy" src={`/api/files/${r.photo_doc_id}?thumb=1`} alt="" className="size-7 rounded object-cover" />}
-                <span><Link className="link" href={`/inventory/${r.id}`}>{r.name}</Link><span className="block text-[11px] text-muted">{r.part_id}</span></span>
+                <span><Link className="link" href={`/inventory/${r.id}`}>{r.name}</Link><span className="block text-[12.5px] text-muted">{r.part_id}</span></span>
               </span>) },
             { h: "Category", cell: (r: any) => r.category },
             { h: "Location", cell: (r: any) => r.location ?? "—" },

@@ -129,7 +129,7 @@ export default async function SettingsPage({
             <ActionForm
               action='changePassword'
               submit='Change password'
-              className='max-w-sm p-3'>
+              className='max-w-sm p-4'>
               <p className='text-muted'>Signed in as {c.email}</p>
               <Inputs
                 fields={[
@@ -159,7 +159,7 @@ export default async function SettingsPage({
           <ActionForm
             action='saveSettings'
             submit='Save settings'
-            className='max-w-2xl p-3'>
+            className='max-w-2xl p-4'>
             <Inputs
               fields={[
                 {
@@ -308,7 +308,7 @@ export default async function SettingsPage({
               },
             ]}
           />
-          <p className='border-t border-line px-3 py-2 text-muted'>
+          <p className='border-t border-line px-4 py-2 text-muted'>
             Assign roles from a member's profile. A member may hold several.
           </p>
         </Panel>
@@ -343,7 +343,7 @@ export default async function SettingsPage({
                   ]}
                 />
               }>
-              <ul className='flex flex-wrap gap-1.5 p-3'>
+              <ul className='flex flex-wrap gap-1.5 p-4'>
                 {d.look.rows
                   .filter((r) => r.kind === kind)
                   .map((r) => (
@@ -373,7 +373,7 @@ export default async function SettingsPage({
             <ActionForm
               action='importData'
               submit='Import'
-              className='max-w-2xl p-3'>
+              className='max-w-2xl p-4'>
               <Inputs
                 fields={[
                   {
@@ -405,7 +405,7 @@ export default async function SettingsPage({
                 <summary className='link cursor-pointer'>
                   Column names for each type
                 </summary>
-                <ul className='mt-1.5 text-[11.5px]'>
+                <ul className='mt-1.5 text-[12.5px]'>
                   {Object.entries(IMPORT_COLUMNS).map(([k, v]) => (
                     <li key={k} className='mb-1'>
                       <b>{nice(k)}:</b> <code className='break-all'>{v}</code>
@@ -416,7 +416,7 @@ export default async function SettingsPage({
             </ActionForm>
           </Panel>
           <Panel title='Export'>
-            <div className='flex flex-wrap gap-2 p-3'>
+            <div className='flex flex-wrap gap-2 p-4'>
               {["ledger", "purchases", "members", "inventory"].map((k) => (
                 <a
                   key={k}
@@ -429,7 +429,7 @@ export default async function SettingsPage({
           </Panel>
           {c.can("settings.manage") && (
             <Panel title='Demonstration data'>
-              <div className='flex max-w-2xl flex-col gap-3 p-3'>
+              <div className='flex max-w-2xl flex-col gap-3 p-4'>
                 {st.demo_mode ? (
                   <ActionForm
                     action='purgeDemo'

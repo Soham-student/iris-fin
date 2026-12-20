@@ -19,7 +19,7 @@ export default async function NewPurchase() {
         sub='The purchase ID is assigned automatically'
       />
       <Panel>
-        <div className='p-3'>
+        <div className='p-4'>
           <PurchaseEditor
             header={d.header}
             components={d.components}

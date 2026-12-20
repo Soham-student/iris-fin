@@ -43,7 +43,7 @@ export default async function EditPurchase({
     <>
       <PageHeader title={`Edit ${d.p.po_no}`} />
       <Panel>
-        <div className='p-3'>
+        <div className='p-4'>
           <PurchaseEditor
             id={d.p.id}
             header={d.header}

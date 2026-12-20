@@ -49,9 +49,9 @@ export function MfaEnrollForm({ enrol }: { enrol: { qrDataUrl: string; formatted
   return (
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="from" value="mfa" />
-      <div className="flex flex-col items-center gap-2 rounded-md border border-line bg-white p-3">
+      <div className="flex flex-col items-center gap-2 rounded-md border border-line bg-white p-4">
         <img src={enrol.qrDataUrl} alt="Authenticator QR code" className="size-48" />
-        <p className="text-[11.5px] text-neutral-600">
+        <p className="text-[12.5px] text-neutral-600">
           Can&apos;t scan? Enter manually: <code className="font-mono font-semibold select-all">{enrol.formattedSecret}</code>
         </p>
       </div>

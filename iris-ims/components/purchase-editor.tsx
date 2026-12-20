@@ -62,12 +62,12 @@ export function PurchaseEditor({
       submit={id ? "Save changes" : "Create purchase"}>
       <Inputs fields={header} />
       {members.length > 0 && (
-        <fieldset className='rounded-md border border-line p-3'>
+        <fieldset className='rounded-md border border-line p-4'>
           <legend className='px-1 text-[12.5px] font-medium'>
             Who is chipping in for this bill?
           </legend>
           <input type='hidden' name='participants_shown' value='1' />
-          <p className='mb-2 text-[12px] text-muted'>
+          <p className='mb-2 text-[12.5px] text-muted'>
             The bill is divided equally between the people you tick
             {picked.length > 0 && total > 0
               ? ` — about ${money(Math.round(total / picked.length))} each`

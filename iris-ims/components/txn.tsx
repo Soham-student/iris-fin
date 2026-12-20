@@ -24,7 +24,7 @@ export function TxnTable({
               <Link className='link whitespace-nowrap' href={`/ledger/${t.id}`}>
                 {t.txn_no}
               </Link>
-              <div className='whitespace-nowrap text-[11px] text-muted'>
+              <div className='whitespace-nowrap text-[12.5px] text-muted'>
                 {fmtDateTime(t.occurred_at)}
               </div>
             </>
@@ -65,7 +65,7 @@ export function TxnTable({
               ) : (
                 "—"
               )}
-              <div className='text-[11px] text-muted'>{t.project}</div>
+              <div className='text-[12.5px] text-muted'>{t.project}</div>
             </>
           ),
         },
@@ -82,7 +82,7 @@ export function TxnTable({
           cell: (t) => (
             <>
               {t.method ?? "—"}
-              <div className='text-[11px] text-muted'>{t.reference_no}</div>
+              <div className='text-[12.5px] text-muted'>{t.reference_no}</div>
             </>
           ),
         },
@@ -100,7 +100,7 @@ export function TxnTable({
                 ))}
               </span>
             ) : (
-              <span className='whitespace-nowrap text-[11.5px] text-muted'>
+              <span className='whitespace-nowrap text-[12.5px] text-muted'>
                 No payment proof attached
               </span>
             ),
@@ -136,7 +136,7 @@ export function TxnFilters({
     </select>
   );
   return (
-    <div className='flex flex-wrap items-center gap-2 border-b border-line p-2'>
+    <div className='flex flex-wrap items-center gap-2 border-b border-line px-4 py-3'>
       <SearchBox placeholder='Search ID, reference, name…' />
       <form method='get' className='flex flex-wrap items-center gap-2'>
         {Object.entries({ ...keep, ...(search.q ? { q: search.q } : {}) }).map(

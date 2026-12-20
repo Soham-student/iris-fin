@@ -78,7 +78,7 @@ export default async function Members({
       </PageHeader>
       <Notice search={s} />
       <Panel>
-        <div className='flex flex-wrap gap-2 border-b border-line p-2'>
+        <div className='flex flex-wrap gap-2 border-b border-line px-4 py-3'>
           <SearchBox placeholder='Search name or member ID' />
           <form method='get' className='flex flex-wrap gap-2'>
             {s.q && <input type='hidden' name='q' value={s.q} />}
@@ -129,7 +129,7 @@ export default async function Members({
                       className='size-7 rounded-full object-cover'
                     />
                   ) : (
-                    <span className='grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent'>
+                    <span className='grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-[12.5px] font-semibold text-accent'>
                       {r.full_name
                         .split(" ")
                         .map((w: string) => w[0])
@@ -142,11 +142,11 @@ export default async function Members({
                       {r.full_name}
                     </span>
                     {r.is_demo && (
-                      <span className='ml-1 text-[10px] text-[var(--warn)]'>
+                      <span className='ml-1 text-[12px] text-[var(--warn)]'>
                         DEMO
                       </span>
                     )}
-                    <span className='block text-[11px] text-muted'>
+                    <span className='block text-[12.5px] text-muted'>
                       {r.code}
                     </span>
                   </span>
@@ -158,8 +158,8 @@ export default async function Members({
               cell: (r: any) => (
                 <>
                   {r.department ?? "—"}
-                  <div className='text-[11px] text-muted'>
-                    {r.year_of_study ? `Year ${r.year_of_study}` : ""}
+                  <div className='text-[12.5px] text-muted'>
+                    {[r.year_of_study && `Year ${r.year_of_study}`, contact && r.roll_no].filter(Boolean).join(" · ")}
                   </div>
                 </>
               ),
@@ -176,19 +176,12 @@ export default async function Members({
             { h: "Fund deposit", hide: !seesMoney, num: true, cell: (r: any) => m(r.deposit) },
             { h: "Status", cell: (r: any) => <Badge value={r.status} /> },
             {
-              h: "Roll no.",
-              hide: !contact,
-              cell: (r: any) => (
-                <span className='whitespace-nowrap'>{r.roll_no ?? "—"}</span>
-              ),
-            },
-            {
               h: "Contact",
               hide: !contact,
               cell: (r: any) => (
                 <>
                   {r.email ?? "—"}
-                  <div className='text-[11px] text-muted'>{r.phone}</div>
+                  <div className='text-[12.5px] text-muted'>{r.phone}</div>
                 </>
               ),
             },

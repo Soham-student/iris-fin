@@ -60,7 +60,7 @@ export function Uploader({ entity, entityId, categories, accept = "image/png,ima
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {categories.length > 1 && (
-        <select className="input !h-7 !w-auto text-[12px]" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="File category">
+        <select className="input !h-7 !w-auto text-[12.5px]" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="File category">
           {categories.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       )}
@@ -68,7 +68,7 @@ export function Uploader({ entity, entityId, categories, accept = "image/png,ima
         <Upload size={13} /> {label}
         <input type="file" hidden multiple accept={accept} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; void upload(f); }} />
       </label>
-      {status && <span role="status" className="text-[11.5px] text-muted">{status}</span>}
+      {status && <span role="status" className="text-[12.5px] text-muted">{status}</span>}
     </span>
   );
 }
@@ -78,7 +78,7 @@ export function Preview({ a, label, className = "link cursor-pointer text-left" 
   return (
     <Modal label={label ?? a.file_name} title={a.file_name} className={className} wide>
       {() => (
-        <div className="p-3">
+        <div className="p-4">
           {a.mime.startsWith("image/") ? <img src={src} alt={a.file_name} className="mx-auto max-h-[68dvh] max-w-full" />
             : a.mime === "application/pdf" ? <iframe src={src} title={a.file_name} className="h-[68dvh] w-full border border-line" />
             : <p className="py-6 text-center text-muted">No preview for this file type.</p>}
@@ -99,8 +99,8 @@ export function Attachments({ items, empty = "No files attached", removable }: {
             a.has_thumb ? <img loading="lazy" src={`/api/files/${a.id}?thumb=1`} alt={a.file_name} className="h-24 w-full rounded object-cover" />
               : <span className="grid h-24 place-items-center rounded bg-hover text-muted"><FileText size={22} /></span>
           } />
-          <div className="mt-1 truncate text-[11.5px]" title={a.file_name}>{a.file_name}</div>
-          <div className="flex items-center justify-between gap-1 text-[11px] text-muted">
+          <div className="mt-1 truncate text-[12.5px]" title={a.file_name}>{a.file_name}</div>
+          <div className="flex items-center justify-between gap-1 text-[12.5px] text-muted">
             <span>{a.category.replace("_", " ")} · {Math.max(1, Math.round(a.size_bytes / 1024))} KB</span>
             {removable && <ActionButton action="removeAttachment" hidden={{ link_id: a.link_id }} confirm="Remove this file?" className="btn btn-sm btn-danger">✕</ActionButton>}
           </div>

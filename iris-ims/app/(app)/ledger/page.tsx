@@ -137,7 +137,7 @@ export default async function Ledger({
         )}
       </PageHeader>
       <Panel>
-        <div className='flex flex-wrap items-center gap-2 border-b border-line p-2'>
+        <div className='flex flex-wrap items-center gap-2 border-b border-line px-4 py-3'>
           <form method='get' className='flex flex-wrap items-center gap-2'>
             <input
               className='input max-w-60'
@@ -196,7 +196,7 @@ export default async function Ledger({
       )}
       {groups.map((g) => (
         <Panel key={g.key} title={g.name}>
-          <div className='border-b border-line px-3 py-2 text-[12.5px]'>
+          <div className='border-b border-line px-4 py-2 text-[12.5px]'>
             {g.rows.length} record{g.rows.length === 1 ? "" : "s"} · Purchases on this page: <b>{money(g.purchases)}</b>
           </div>
           <Table
@@ -216,7 +216,7 @@ export default async function Ledger({
                     }>
                     {r.reference}
                   </Link>
-                  <div className='text-[11px] text-muted'>
+                  <div className='text-[12.5px] text-muted'>
                     {fmtDateTime(r.occurred_at)}
                   </div>
                 </>

@@ -65,7 +65,7 @@ async function Requests({ s, all }: { s: Search; all: boolean }) {
       />
       {all && <AdminTabs current="requests" />}
       <Panel>
-        <nav aria-label="Filter requests" className="flex flex-wrap gap-1.5 border-b border-line p-3">
+        <nav aria-label="Filter requests" className="flex flex-wrap gap-1.5 border-b border-line p-4">
           {VIEWS.map(([v, label]) => (
             <Link key={v} href={`/reimbursements${qs({ view: v })}`} className={`btn ${(view ?? "") === v ? "btn-primary" : ""}`} aria-current={(view ?? "") === v ? "true" : undefined}>{label}</Link>
           ))}
@@ -206,7 +206,7 @@ async function Claims({ s }: { s: Search }) {
         <Panel
           key={g.id ?? "none"}
           title={`${g.name}${g.kind ? (g.kind === "event" ? " · Event" : " · Project") : ""}`}>
-          <div className='flex flex-wrap gap-x-6 gap-y-1 border-b border-line px-3 py-2 text-[12.5px]'>
+          <div className='flex flex-wrap gap-x-6 gap-y-1 border-b border-line px-4 py-2 text-[12.5px]'>
             <span>Bills: <b>{money(g.total)}</b></span>
             <span>Claimed: <b>{money(g.claimed)}</b></span>
             <span>Received from college: <b>{money(g.reimbursed)}</b></span>

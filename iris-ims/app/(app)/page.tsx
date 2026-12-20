@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ctx } from "@/lib/auth";
-import { PageHeader, Panel, Stats, Table, Badge } from "@/components/ui";
+import { PageHeader, Panel, Stats, Table, Badge, Hero } from "@/components/ui";
 import { Bars } from "@/components/charts";
 import { TxnDialog } from "@/components/txn-dialog";
 import { money, fmtDateTime, TXN_LABEL } from "@/lib/format";
@@ -57,71 +57,56 @@ export default async function Overview() {
           types={["college_receipt"]}
         />
       </PageHeader>
+      <div className='mb-6 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'>
+        <Hero
+          label='The club owes its members'
+          value={money(d.owed_members)}
+          href='/reimbursements?view=open'
+          action='See who is owed'
+          items={[
+            { label: "Spent in total", value: money(d.expenditure), href: "/purchases" },
+            {
+              label: "Received from college",
+              value: money(d.college_received),
+              href: "/reimbursements?tab=claims",
+              note: d.college_held ? `${money(d.college_held)} not yet distributed` : undefined,
+            },
+            {
+              label: "Pending from college",
+              value: money(d.college_pending),
+              href: "/reimbursements?tab=claims",
+              note: `${money(d.unclaimed)} not yet claimed`,
+            },
+          ]}
+        />
+        <Panel title='Needs attention' className='!mb-0 flex flex-col'>
+          <ul className='flex flex-1 flex-col divide-y divide-line'>
+            {(
+              [
+                ["Payments to check", d.pending_txns, "/reimbursements?view=check"],
+                ["Missing invoices", d.missing_invoices, "/purchases?invoice=missing"],
+                ["Low-stock components", d.low_stock, "/inventory?low=1"],
+                ["Open purchase orders", d.pending_pos, "/purchases?status=open"],
+              ] as const
+            ).map(([label, n, href]) => (
+              <li key={label} className='flex flex-1'>
+                <Link href={href} className='flex flex-1 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-hover focus-visible:-outline-offset-2'>
+                  <span>{label}</span>
+                  <span className={`display text-[24px] ${n > 0 ? "" : "text-muted"}`}>{n}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
       <Stats
         items={[
-          {
-            label: "Total expenditure",
-            value: money(d.expenditure),
-            href: "/purchases",
-          },
-          {
-            label: "Personal advances",
-            value: money(d.advances),
-            href: "/members",
-          },
-          {
-            label: "Received from college",
-            value: money(d.college_received),
-            href: "/reimbursements?tab=claims",
-            note: d.college_held
-              ? `${money(d.college_held)} not yet distributed`
-              : undefined,
-          },
-          {
-            label: "Pending from college",
-            value: money(d.college_pending),
-            href: "/reimbursements?tab=claims",
-            note: `${money(d.unclaimed)} not yet claimed`,
-          },
-          {
-            label: "Owed to members",
-            value: money(d.owed_members),
-            href: "/reimbursements?view=open",
-            note: d.owed_fund
-              ? `${money(d.owed_fund)} due back to fund`
-              : undefined,
-          },
-          {
-            label: "Pooled deposits balance",
-            value: money(d.fund_balance),
-            href: "/pools",
-          },
-          {
-            label: "Payments to check",
-            value: d.pending_txns,
-            href: "/reimbursements?view=check",
-            warn: d.pending_txns > 0,
-          },
-          {
-            label: "Pending purchase orders",
-            value: d.pending_pos,
-            href: "/purchases?status=open",
-          },
-          {
-            label: "Missing invoices",
-            value: d.missing_invoices,
-            href: "/purchases?invoice=missing",
-            warn: d.missing_invoices > 0,
-          },
-          {
-            label: "Low-stock components",
-            value: d.low_stock,
-            href: "/inventory?low=1",
-            warn: d.low_stock > 0,
-          },
+          { label: "Personal advances", value: money(d.advances), href: "/members", note: "Paid by members from their own money" },
+          { label: "Pooled deposits balance", value: money(d.fund_balance), href: "/pools", note: "Cash in the common fund" },
+          { label: "Due back to the fund", value: money(d.owed_fund), href: "/pools", note: "Spent from the fund, not yet refilled" },
         ]}
       />
-      <div className='grid gap-x-5 lg:grid-cols-2'>
+      <div className='grid gap-x-6 lg:grid-cols-2'>
         <Panel title='Monthly expenditure'>
           <Bars data={d.monthly} />
         </Panel>
@@ -132,7 +117,7 @@ export default async function Overview() {
           <Bars data={d.by_project} horizontal />
         </Panel>
         <Panel title='Reimbursement progress'>
-          <div className='flex flex-col gap-3 p-4'>
+          <div className='flex flex-col gap-5 p-4'>
             {(
               [
                 ["Approved", r.approved],
@@ -147,9 +132,9 @@ export default async function Overview() {
                     {money(v)} of {money(r.claimed)} claimed
                   </span>
                 </div>
-                <div className='h-2 overflow-hidden rounded-sm bg-hover'>
+                <div className='h-2.5 overflow-hidden rounded-full bg-hover'>
                   <div
-                    className='h-full bg-accent'
+                    className='h-full rounded-full bg-accent'
                     style={{ width: `${pct(v)}%` }}
                   />
                 </div>
@@ -158,9 +143,7 @@ export default async function Overview() {
           </div>
         </Panel>
       </div>
-      <div className='grid gap-x-5 xl:grid-cols-2'>
         <Panel
-          className='xl:col-span-2'
           title='Recent transactions'
           actions={
             <Link className='link' href='/ledger'>
@@ -186,7 +169,7 @@ export default async function Overview() {
                 cell: (t) => (
                   <>
                     {TXN_LABEL[t.type]}
-                    <div className='text-[11px] text-muted'>
+                    <div className='text-[12.5px] text-muted'>
                       {parties(t).join(" → ")}
                     </div>
                   </>
@@ -202,7 +185,6 @@ export default async function Overview() {
             ]}
           />
         </Panel>
-      </div>
     </>
   );
 }
@@ -229,14 +211,19 @@ async function MyOverview() {
           </>
         )}
       </PageHeader>
-      <Stats
-        items={[
-          { label: "Still owed to you", value: money(t.outstanding), href: "/reimbursements?view=open", warn: t.outstanding > 0 },
-          { label: "Paid back to you", value: money(t.returned), href: "/reimbursements?view=paid" },
-          { label: "Being checked", value: money(t.unverified), href: "/reimbursements?view=check" },
-          { label: "Left to deposit in the fund", value: money(t.pending_contribution), href: "/pools" },
-        ]}
-      />
+      <div className='mb-6'>
+        <Hero
+          label='Still owed to you'
+          value={money(t.outstanding)}
+          href='/reimbursements?view=open'
+          action='See what is open'
+          items={[
+            { label: "Paid back to you", value: money(t.returned), href: "/reimbursements?view=paid" },
+            { label: "Being checked", value: money(t.unverified), href: "/reimbursements?view=check" },
+            { label: "Left to deposit in the fund", value: money(t.pending_contribution), href: "/pools" },
+          ]}
+        />
+      </div>
       <Panel
         title='My reimbursements'
         actions={

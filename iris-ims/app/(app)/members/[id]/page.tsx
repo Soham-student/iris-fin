@@ -52,7 +52,7 @@ export default async function Member({ params, searchParams }: { params: Promise
       <PageHeader
         title={<span className="flex items-center gap-2.5">
           {m.photo_doc_id && <img src={`/api/files/${m.photo_doc_id}?thumb=1`} alt="" className="size-9 rounded-full object-cover" />}
-          {m.full_name} <span className="text-[12px] font-normal text-muted">{m.code}</span></span>}
+          {m.full_name} <span className="text-[12.5px] font-normal text-muted">{m.code}</span></span>}
         sub={<><Badge value={m.status} /> · {m.club_title ?? "Member"}</>}>
         {seesHistory && <>
           <a className="btn" href={`/api/export/statement?member=${m.id}&format=pdf`}>Statement PDF</a>

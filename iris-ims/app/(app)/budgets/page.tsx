@@ -145,24 +145,33 @@ export default async function BudgetsPage() {
           “Set club budget”.
         </p>
       )}
-      <h2 className='mb-2 mt-4 text-[13px] font-semibold'>
+      <h2 className='mb-2 mt-4 text-[17px] font-semibold'>
         Where the money was used
       </h2>
       {groups.map((g: any) => (
         <Panel
           key={g.id ?? "none"}
           title={`${g.name}${g.kind ? (g.kind === "event" ? " · Event" : " · Project") : ""}`}>
-          <div className='flex flex-wrap gap-x-6 gap-y-1 border-b border-line px-3 py-2 text-[12.5px]'>
-            <span>Allocated: <b>{money(g.budget_paise)}</b></span>
-            <span>Used: <b>{money(g.spent_paise)}</b></span>
-            {g.id && (
-              <span className={g.spent_paise > g.budget_paise ? "text-red-600" : ""}>
-                Remaining: <b>{money(g.budget_paise - g.spent_paise)}</b>
-              </span>
+          <div className='border-b border-line px-4 py-4'>
+            {g.budget_paise > 0 && (
+              <div className='mb-3 h-2.5 overflow-hidden rounded-full bg-hover'>
+                <div
+                  className={`h-full rounded-full ${g.spent_paise > g.budget_paise ? "bg-[var(--bad)]" : "bg-accent"}`}
+                  style={{ width: `${Math.min((g.spent_paise / g.budget_paise) * 100, 100)}%` }}
+                />
+              </div>
             )}
-            {g.id && (
-              <Link className='link' href={`/projects/${g.id}`}>Open</Link>
-            )}
+            <div className='flex flex-wrap gap-x-6 gap-y-1'>
+              <span><b>{money(g.spent_paise)}</b> used{g.budget_paise > 0 && <> of {money(g.budget_paise)}</>}</span>
+              {g.id && (
+                <span className={g.spent_paise > g.budget_paise ? "text-[var(--bad)]" : "text-muted"}>
+                  {g.spent_paise > g.budget_paise ? `${money(g.spent_paise - g.budget_paise)} over budget` : `${money(g.budget_paise - g.spent_paise)} left`}
+                </span>
+              )}
+              {g.id && (
+                <Link className='link sm:ml-auto' href={`/projects/${g.id}`}>Open {g.kind === "event" ? "event" : "project"}</Link>
+              )}
+            </div>
           </div>
           <Table
             rows={g.bills}
@@ -199,7 +208,7 @@ export default async function BudgetsPage() {
                   <Link className='link' href={`/projects/${p.id}`}>
                     {p.name}
                   </Link>
-                  <div className='text-[11px] text-muted'>{p.code}</div>
+                  <div className='text-[12.5px] text-muted'>{p.code}</div>
                 </>
               ),
             },
@@ -210,7 +219,7 @@ export default async function BudgetsPage() {
                 <>
                   {fmtDate(p.start_date)}
                   {p.deadline ? (
-                    <div className='text-[11px] text-muted'>
+                    <div className='text-[12.5px] text-muted'>
                       Due {fmtDate(p.deadline)}
                     </div>
                   ) : null}
@@ -247,7 +256,7 @@ export default async function BudgetsPage() {
             },
           ]}
         />
-        <p className='border-t border-line px-3 py-2 text-[11.5px] text-muted'>
+        <p className='border-t border-line px-4 py-2 text-[12.5px] text-muted'>
           Next FY estimate sums the estimated cost of BOM shortages for projects
           starting in the next financial year, plus planned projects without a
           start date. Spend is calculated from recorded purchase payments.

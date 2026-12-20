@@ -25,14 +25,14 @@ export default async function Projects({ searchParams }: { searchParams: Promise
         {c.can("projects.manage") && <FormDialog label="New project / event" className="btn btn-primary" title="New project or event" action="saveProject" fields={projectFields(d.look, d.members)} wide />}
       </PageHeader>
       <Panel>
-        <div className="flex flex-wrap items-center gap-2 border-b border-line p-2">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
           <SearchBox placeholder="Search projects and events" />
           {[["", "All"], ["project", "Projects"], ["event", "Events"]].map(([v, l]) => (
             <Link key={v} href={v ? `/projects?kind=${v}` : "/projects"} className={`btn ${(s.kind ?? "") === v ? "btn-primary" : ""}`}>{l}</Link>
           ))}
         </div>
         <Table rows={d.rows} empty="Nothing here yet." cols={[
-          { h: "Name", cell: (r: any) => <><Link className="link" href={`/projects/${r.id}`}>{r.name}</Link><div className="text-[11px] text-muted">{r.code} {r.category ? `· ${r.category}` : ""}</div></> },
+          { h: "Name", cell: (r: any) => <><Link className="link" href={`/projects/${r.id}`}>{r.name}</Link><div className="text-[12.5px] text-muted">{r.code} {r.category ? `· ${r.category}` : ""}</div></> },
           { h: "Type", cell: (r: any) => <Badge value={r.kind} text={r.kind === "event" ? "Event" : "Project"} /> },
           { h: "Lead", cell: (r: any) => r.lead ?? "—" },
           { h: "Status", cell: (r: any) => <Badge value={r.status} /> },
