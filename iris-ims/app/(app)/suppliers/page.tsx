@@ -1,20 +1,11 @@
 import { ActionButton, FormDialog, type Field } from "@/components/form";
 import { ctx } from "@/lib/auth";
-import { PageHeader, Panel, Table } from "@/components/ui";
+import { NoAccess, PageHeader, Panel, Table } from "@/components/ui";
 
 export default async function SuppliersPage() {
   const c = await ctx();
   if (!c.can("purchases.manage")) {
-    return (
-      <>
-        <PageHeader title='Suppliers' />
-        <Panel>
-          <p className='p-3 text-muted'>
-            You do not have permission to manage suppliers.
-          </p>
-        </Panel>
-      </>
-    );
+    return <NoAccess title='Suppliers' />;
   }
   const suppliers = await c.db((q) =>
     q("select * from ims.suppliers order by name"),

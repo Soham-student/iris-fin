@@ -15,6 +15,7 @@ import { money, fmtDate, qty } from "@/lib/format";
 import { lookups, options } from "@/lib/queries";
 import { attachmentsFor } from "@/lib/attachments";
 import { projectFields } from "../fields";
+import { seesAllPurchases } from "@/lib/access";
 
 export default async function Project({
   params,
@@ -25,7 +26,7 @@ export default async function Project({
   const c = await ctx();
   const d = await c.db(async (q) => {
     const [p] = await q(
-      "select p.*, m.full_name as lead from ims.projects p left join ims.members m on m.id=p.lead_id where p.id::text=$1",
+      "select p.*, ims.project_spent(p.id) as spent, m.full_name as lead from ims.projects p left join ims.members m on m.id=p.lead_id where p.id::text=$1",
       [id],
     );
     if (!p) return null;
@@ -58,7 +59,7 @@ export default async function Project({
   const { p } = d;
   const manage = c.can("projects.manage");
   const lead = p.lead_id === c.me.id;
-  const spent = d.purchases.reduce((t, r: any) => t + r.paid_paise, 0);
+  const spent: number | null = p.spent; // null: this viewer may not see the club's purchases
   const inTeam = lead || d.team.some((m: any) => m.id === c.me.id);
 
   return (
@@ -108,12 +109,16 @@ export default async function Project({
       <Stats
         items={[
           { label: "Allocated budget", value: money(p.budget_paise) },
-          { label: "Actual expenditure", value: money(spent) },
-          {
-            label: "Budget left",
-            value: money(p.budget_paise - spent),
-            warn: p.budget_paise > 0 && spent > p.budget_paise,
-          },
+          ...(spent === null
+            ? []
+            : [
+                { label: "Actual expenditure", value: money(spent) },
+                {
+                  label: "Budget left",
+                  value: money(p.budget_paise - spent),
+                  warn: p.budget_paise > 0 && spent > p.budget_paise,
+                },
+              ]),
           {
             label: "BOM completion",
             value: d.bom.completion === null ? "—" : `${d.bom.completion}%`,
@@ -170,7 +175,7 @@ export default async function Project({
           />
         </Panel>
       </div>
-      <Panel title='Purchases'>
+      <Panel title={seesAllPurchases(c.can) ? "Purchases" : "Your purchases for this project"}>
         <Table
           rows={d.purchases}
           empty='No purchases linked.'

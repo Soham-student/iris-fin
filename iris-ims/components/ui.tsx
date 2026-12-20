@@ -15,7 +15,7 @@ export function PageHeader({ title, sub, children }: { title: React.ReactNode; s
 
 export function Panel({ title, actions, children, className = "" }: { title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`panel mb-4 min-w-0 ${className}`}>
+    <section className={`panel mb-5 min-w-0 ${className}`}>
       {(title || actions) && (
         <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-md border-b border-line bg-panel-head px-3 py-2">
           <h2 className="text-[13px] font-semibold">{title}</h2>
@@ -28,8 +28,9 @@ export function Panel({ title, actions, children, className = "" }: { title?: Re
 }
 
 export function Stats({ items }: { items: { label: string; value: React.ReactNode; href?: string; note?: string; warn?: boolean }[] }) {
+  const cols = items.length === 3 ? "md:grid-cols-3" : items.length % 4 === 0 ? "lg:grid-cols-4" : "md:grid-cols-3 xl:grid-cols-5";
   return (
-    <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-3 xl:grid-cols-5">
+    <div className={`mb-5 grid grid-cols-2 gap-3 ${cols}`}>
       {items.map((s) => {
         const body = (
           <div className="h-full bg-panel px-3 py-2.5">
@@ -38,7 +39,7 @@ export function Stats({ items }: { items: { label: string; value: React.ReactNod
             {s.note && <div className="text-[11px] text-muted">{s.note}</div>}
           </div>
         );
-        return s.href ? <Link key={s.label} href={s.href} className="hover:opacity-80">{body}</Link> : <div key={s.label}>{body}</div>;
+        return s.href ? <Link key={s.label} href={s.href} className="rounded-xl">{body}</Link> : <div key={s.label}>{body}</div>;
       })}
     </div>
   );
@@ -73,7 +74,7 @@ export function Table<T>({ cols, rows, empty = "Nothing here yet." }: { cols: Co
         <thead><tr>{shown.map((c, i) => <th key={i} className={c.num ? "num" : ""}>{c.h}</th>)}</tr></thead>
         <tbody>
           {rows.map((r: any, i) => (
-            <tr key={r.id ?? i}>{shown.map((c, j) => <td key={j} className={c.num ? "num" : ""}>{c.cell(r)}</td>)}</tr>
+            <tr key={rowKey?.(r) ?? r.id ?? i}>{shown.map((c, j) => <td key={j} data-label={typeof c.h === "string" ? c.h : undefined} className={c.num ? "num" : ""}>{c.cell(r)}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -118,7 +119,7 @@ export function Tabs({ tabs, current }: { tabs: { id: string; label: string; hre
 
 export function Details({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 p-3 md:grid-cols-3 lg:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-x-5 gap-y-4 p-4 md:grid-cols-3 lg:grid-cols-4">
       {rows.map(([k, v]) => (
         <div key={k} className="min-w-0">
           <dt className="text-[12px] text-muted">{k}</dt>
@@ -129,7 +130,12 @@ export function Details({ rows }: { rows: [string, React.ReactNode][] }) {
   );
 }
 
+export function NoAccess({ title }: { title: string }) {
+  return <><PageHeader title={title} /><Panel><p className="p-5 text-muted">Your role does not include this page. Ask an administrator if you need it.</p></Panel></>;
+}
+
 const NOTICES: Record<string, [string, string]> = {
+  requested: ["ok", "Request submitted. Finance will check your payment, and you can follow its progress here."],
   invited: ["ok", "Member added. An email with a link to set their password has been sent."],
   invite_failed: ["warn", "Member added, but the set-password email could not be sent."],
   deleted: ["ok", "Member deleted."],
@@ -141,7 +147,7 @@ export function Notice({ search }: { search: Search }) {
   if (!n) return null;
   const tone = n[0] === "ok" ? "border-[var(--ok)]/40 bg-[var(--ok-soft)]" : "border-[var(--warn)]/50 bg-[var(--warn-soft)]";
   return (
-    <p role="status" className={`mb-3 rounded-md border px-3 py-2 text-[13px] ${tone}`}>
+    <p role="status" className={`mb-4 rounded-lg border px-4 py-3 ${tone}`}>
       {n[1]}
       {search.notice === "invite_failed" && search.why ? <span className="block text-muted">{search.why.slice(0, 200)} Use “Send set-password email” below to try again.</span> : null}
     </p>

@@ -13,7 +13,7 @@ import {
   type Search,
 } from "@/components/ui";
 import { TxnDialog } from "@/components/txn-dialog";
-import { options } from "@/lib/queries";
+import { day, options } from "@/lib/queries";
 import { txnOptions } from "@/lib/txn-options";
 
 export default async function Ledger({
@@ -26,7 +26,7 @@ export default async function Ledger({
   const finance = c.can("finance.view");
   const purchaseRows = finance
     ? `
-      select p.id, 'purchase'::text as kind, p.purchase_date::timestamptz as occurred_at,
+      select p.id, 'purchase'::text as kind, p.purchase_date::timestamp at time zone 'Asia/Kolkata' as occurred_at,
         p.po_no as reference, 'Purchase'::text as entry_type, p.project_id,
         coalesce(pr.name, 'Not linked to a project or event') as project,
         coalesce(s.name, '—') as party,
@@ -81,8 +81,8 @@ export default async function Ledger({
              and ($2='' or project_id::text=$2)
              and ($3='' or ($3='reimbursed' and reimbursement='Reimbursed')
                          or ($3='not_reimbursed' and reimbursement='Not reimbursed'))
-             and ($4='' or occurred_at::date >= $4::date)
-             and ($5='' or occurred_at::date <= $5::date)
+             and ($4='' or (occurred_at at time zone 'Asia/Kolkata')::date >= $4::date)
+             and ($5='' or (occurred_at at time zone 'Asia/Kolkata')::date <= $5::date)
          ), page as (
            select *, count(*) over() as total from filtered
            order by project, occurred_at desc, kind, reference
@@ -93,8 +93,8 @@ export default async function Ledger({
           s.q ?? "",
           s.project ?? "",
           s.reimb ?? "",
-          s.from ?? "",
-          s.to ?? "",
+          day(s.from) ?? "",
+          day(s.to) ?? "",
           (pageNo(s) - 1) * PAGE_SIZE,
         ],
       ),
@@ -132,7 +132,9 @@ export default async function Ledger({
         <a className='btn' href={`/api/export/ledger${join}format=xlsx`}>
           Excel
         </a>
-        <TxnDialog o={d.o} className='btn btn-primary' />
+        {(c.can("self.write") || c.can("finance.manage")) && (
+          <TxnDialog o={d.o} className='btn btn-primary' />
+        )}
       </PageHeader>
       <Panel>
         <div className='flex flex-wrap items-center gap-2 border-b border-line p-2'>

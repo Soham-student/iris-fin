@@ -164,7 +164,7 @@ members should raise requests. Borrowing tools, BOM edits and project edits need
 *Manage projects*.
 
 Two club policies are switches under Settings → Organisation: whether members see each other's contribution totals
-(on) and whether every member may open payment screenshots (off).
+(off) and whether every member may open payment screenshots (off).
 
 ## 7. Bringing in old records
 

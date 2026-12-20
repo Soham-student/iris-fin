@@ -112,7 +112,9 @@ export function Shell({
   roles,
   readOnly,
   demo,
-  canManageSuppliers,
+  role,
+  perms,
+  active,
   children,
 }: {
   org: string;
@@ -121,10 +123,14 @@ export function Shell({
   roles: string;
   readOnly: boolean;
   demo: boolean;
-  canManageSuppliers: boolean;
+  role: string;
+  perms: string[];
+  active: boolean;
   children: React.ReactNode;
 }) {
   const path = usePathname();
+  const nav = navFor((p) => perms.includes("*") || perms.includes(p), active);
+  const here = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [dark, setDark] = useState(false);
@@ -248,11 +254,22 @@ export function Shell({
         {demo && (
           <div className='border-b border-[var(--warn)]/40 bg-[var(--warn-soft)] px-3 py-1.5 md:px-6'>
             <b>Demonstration data.</b> Anything you record now is deleted with
-            it. Remove it in{" "}
-            <Link className='link' href='/settings?tab=data'>
-              Settings → Data
-            </Link>{" "}
-            before real use.
+            it.{" "}
+            {(perms.includes("*") || perms.includes("settings.manage")) && (
+              <>
+                Remove it in{" "}
+                <Link className='link' href='/settings?tab=data'>
+                  Settings → Data
+                </Link>{" "}
+                before real use.
+              </>
+            )}
+          </div>
+        )}
+        {!active && (
+          <div className='border-b border-amber-500/40 bg-amber-500/10 px-4 py-2 md:px-6'>
+            <b>Your membership is not active.</b> You can still see your own past payments. Ask an administrator to
+            change this.
           </div>
         )}
         <main className='mx-auto max-w-[1440px] p-3 md:p-6'>{children}</main>

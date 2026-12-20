@@ -6,6 +6,8 @@ import { FormDialog } from "@/components/form";
 
 export default async function BudgetsPage() {
   const c = await ctx();
+  if (!c.can("finance.view") && !c.can("projects.manage"))
+    return <NoAccess title='Budgets' />;
   const d = await c.db(async (q) => {
     const [settings] = await q<{ fy_start_month: number }>(
       "select fy_start_month from ims.settings",
@@ -38,11 +40,6 @@ export default async function BudgetsPage() {
          coalesce(bom.estimate,0)::bigint as bom_estimate_paise,
          coalesce(bom.to_buy,0)::bigint as bom_to_buy_paise
        from ims.projects p
-       left join lateral (
-         select sum(pm.paid_paise)::bigint as amount
-         from ims.purchases po join ims.purchase_money pm on pm.purchase_id=po.id
-         where po.project_id=p.id
-       ) spent on true
        left join lateral (
          select sum(round(b.required_qty * b.est_unit_cost_paise))::bigint as estimate,
                 sum(round(b.shortage_qty * b.est_unit_cost_paise))::bigint as to_buy

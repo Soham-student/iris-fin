@@ -42,7 +42,8 @@ a.link { color: var(--accent); } a.link:hover { text-decoration: underline; text
   textarea.input { @apply h-auto py-1.5; }
   .field { @apply flex flex-col gap-1 text-[12px] font-medium text-muted; }
   .field .input { @apply font-normal text-text; }
-  .panel { @apply rounded-md border border-line bg-panel; }
+  .panel { @apply rounded-xl border border-line bg-panel; }
+  .sub { @apply text-[12px] text-muted; }
   .tbl { @apply w-full border-collapse text-left; }
   .tbl th { @apply sticky top-0 z-[1] border-b border-line-strong bg-panel-head px-3 py-2 text-[12px] font-medium text-muted whitespace-nowrap; }
   .tbl td { @apply border-b border-line px-3 py-2 align-middle; }

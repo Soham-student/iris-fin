@@ -44,16 +44,20 @@ export default async function Members({
     ),
     look: await lookups(q),
   }));
+  const seesMoney = c.can("finance.view");
+  const contact = seesMoney || c.can("members.manage");
   const m = (v: number | null) => (v === null ? "Private" : money(v));
 
   return (
     <>
       <PageHeader
         title='Members'
-        sub="Directory and each person's money position">
-        <a className='btn' href='/api/export/members?format=xlsx'>
-          Export
-        </a>
+        sub={seesMoney ? "Directory and each person's money position" : "Club directory"}>
+        {(seesMoney || c.can("members.manage")) && (
+          <a className='btn' href='/api/export/members?format=xlsx'>
+            Export
+          </a>
+        )}
         {c.can("members.manage") && (
           <>
             <ActionButton
@@ -161,23 +165,26 @@ export default async function Members({
               ),
             },
             { h: "Club role", cell: (r: any) => r.club_title ?? "Member" },
-            { h: "Contributed", num: true, cell: (r: any) => m(r.contributed) },
-            { h: "Returned", num: true, cell: (r: any) => m(r.returned) },
+            { h: "Contributed", hide: !seesMoney, num: true, cell: (r: any) => m(r.contributed) },
+            { h: "Returned", hide: !seesMoney, num: true, cell: (r: any) => m(r.returned) },
             {
               h: "Outstanding",
+              hide: !seesMoney,
               num: true,
               cell: (r: any) => <b>{m(r.outstanding)}</b>,
             },
-            { h: "Fund deposit", num: true, cell: (r: any) => m(r.deposit) },
+            { h: "Fund deposit", hide: !seesMoney, num: true, cell: (r: any) => m(r.deposit) },
             { h: "Status", cell: (r: any) => <Badge value={r.status} /> },
             {
               h: "Roll no.",
+              hide: !contact,
               cell: (r: any) => (
                 <span className='whitespace-nowrap'>{r.roll_no ?? "—"}</span>
               ),
             },
             {
               h: "Contact",
+              hide: !contact,
               cell: (r: any) => (
                 <>
                   {r.email ?? "—"}

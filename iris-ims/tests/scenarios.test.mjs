@@ -69,7 +69,8 @@ test("five of ten members fund a purchase unequally", async () => {
   assert.equal(Number((await totals("a")).contributed), 200000);
   assert.equal(Number((await totals("b")).outstanding), 150000);
   assert.equal(Number((await totals("f")).contributed), 0);
-  assert.equal((await as("a", "select * from ims.purchase_contributors($1)", [po])).length, 5);
+  assert.equal((await as("treasurer", "select * from ims.purchase_contributors($1)", [po])).length, 5);
+  assert.deepEqual((await as("a", "select member_id from ims.purchase_contributors($1)", [po])).map((r) => r.member_id), [M.a.id], "a member sees only their own share");
   await assert.rejects(advance("f", po, 1), /exceed the purchase total/);
 });
 
@@ -203,11 +204,11 @@ test("deposit figures are never computed from only the rows a viewer can read", 
   await post("admin", { type: "fund_deposit", sender_id: M.e.id, fund_id: fund, amount_paise: 30000, verified: true });
   const truth = await of("treasurer");
   assert.ok(truth[M.e.id] >= 30000);
-  assert.deepEqual(await of("f"), truth, "a member who may see totals sees the true ones");
-  await sys("update ims.settings set member_totals_visible=false");
+  assert.deepEqual(Object.keys(await of("f")), [M.f.id], "by default only their own row, never zeros for others");
+  await sys("update ims.settings set member_totals_visible=true");
   try {
-    assert.deepEqual(Object.keys(await of("f")), [M.f.id], "otherwise only their own row, never zeros for others");
-  } finally { await sys("update ims.settings set member_totals_visible=true"); }
+    assert.deepEqual(await of("f"), truth, "a member who may see totals sees the true ones");
+  } finally { await sys("update ims.settings set member_totals_visible=false"); }
 });
 
 test("general members are limited to their own money and cannot escalate", async () => {

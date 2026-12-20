@@ -2,12 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ctx } from "@/lib/auth";
 import {
+  Notice,
   PageHeader,
   Panel,
   Table,
   Badge,
   Details,
   Stats,
+  type Search,
 } from "@/components/ui";
 import { ActionButton, ActionForm, Modal, FormDialog } from "@/components/form";
 import { Attachments, Uploader } from "@/components/attachments";
@@ -22,10 +24,13 @@ import { invoiceStatus, reimbStatus } from "@/lib/status";
 
 export default async function Purchase({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Search>;
 }) {
   const { id } = await params;
+  const s = await searchParams;
   const c = await ctx();
   const d = await c.db(async (q) => {
     const [p] = await q(
@@ -135,6 +140,12 @@ export default async function Purchase({
           (manage || (ownRequest && open)) &&
           step("cancelled", "Cancel", "Cancel this purchase?")}
       </PageHeader>
+      <Notice search={s} />
+      {d.mine && (
+        <Panel title='Your reimbursement'>
+          <ReimbursementSteps r={d.mine} />
+        </Panel>
+      )}
       <Stats
         items={[
           { label: "Total payable", value: money(p.total_paise) },
@@ -524,9 +535,8 @@ export default async function Purchase({
             <Uploader
               entity='purchase'
               entityId={p.id}
-              categories={[["invoice", "PDF bill"]]}
-              accept='application/pdf,.pdf'
-              label='Add PDF bill'
+              categories={[["invoice", "Bill"]]}
+              label='Add bill'
             />
             <Uploader
               entity='purchase'

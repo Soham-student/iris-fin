@@ -25,6 +25,19 @@ async function thumbnail(file: File): Promise<Blob | null> {
   } catch { return null; }
 }
 
+/** Sends one file to private storage and attaches it. Returns what went wrong, or null. */
+export async function uploadFile(target: { entity: string; entityId: string; category: string }, file: File): Promise<string | null> {
+  const thumb = await thumbnail(file);
+  const signed = await signUpload({ ...target, type: file.type, size: file.size, thumb: !!thumb });
+  if (signed.error !== undefined) return signed.error;
+  const storage = bucket();
+  const sent = await storage.uploadToSignedUrl(signed.path, signed.token, file, { contentType: file.type });
+  if (sent.error) return "The upload did not reach storage. Try again.";
+  if (thumb && signed.thumbPath && signed.thumbToken) await storage.uploadToSignedUrl(signed.thumbPath, signed.thumbToken, thumb, { contentType: "image/jpeg" });
+  const result = await finalizeUpload({ ...target, name: file.name, path: signed.path, thumbPath: thumb ? signed.thumbPath : null });
+  return result.error ?? null;
+}
+
 export function Uploader({ entity, entityId, categories, accept = "image/png,image/jpeg,image/webp,application/pdf", label = "Upload" }: {
   entity: string; entityId: string; categories: [string, string][]; accept?: string; label?: string;
 }) {
@@ -36,15 +49,8 @@ export function Uploader({ entity, entityId, categories, accept = "image/png,ima
     let done = 0;
     for (const file of files) {
       setStatus(`Uploading ${done + 1} of ${files.length}…`);
-      const thumb = await thumbnail(file);
-      const signed = await signUpload({ entity, entityId, category, type: file.type, size: file.size, thumb: !!thumb });
-      if (signed.error !== undefined) return setStatus(signed.error);
-      const storage = bucket();
-      const sent = await storage.uploadToSignedUrl(signed.path, signed.token, file, { contentType: file.type });
-      if (sent.error) return setStatus("The upload did not reach storage. Try again.");
-      if (thumb && signed.thumbPath && signed.thumbToken) await storage.uploadToSignedUrl(signed.thumbPath, signed.thumbToken, thumb, { contentType: "image/jpeg" });
-      const result = await finalizeUpload({ entity, entityId, category, name: file.name, path: signed.path, thumbPath: thumb ? signed.thumbPath : null });
-      if (result.error) return setStatus(result.error);
+      const error = await uploadFile({ entity, entityId, category }, file).catch(() => "The upload failed. Check your connection and try again.");
+      if (error) return setStatus(error);
       done++;
     }
     setStatus(done ? `${done} file${done > 1 ? "s" : ""} attached` : "");
