@@ -3,6 +3,7 @@ import { ctx } from "@/lib/auth";
 import { PageHeader, Panel } from "@/components/ui";
 import { PurchaseEditor } from "@/components/purchase-editor";
 import { editorData } from "../../editor-data";
+import { options } from "@/lib/queries";
 
 export default async function EditPurchase({
   params,
@@ -18,7 +19,15 @@ export default async function EditPurchase({
       "select * from ims.purchase_items where purchase_id=$1 order by name",
       [p.id],
     );
-    return { p, items, ...(await editorData(q, p)) };
+    return {
+      p,
+      items,
+      members: await options.members(q),
+      participants: (
+        await q<{ member_id: string }>("select member_id from ims.bill_participants($1)", [p.id])
+      ).map((r) => r.member_id),
+      ...(await editorData(q, p)),
+    };
   });
   if (!d) notFound();
   const subtotalPaise = d.items.reduce(
@@ -39,6 +48,8 @@ export default async function EditPurchase({
             id={d.p.id}
             header={d.header}
             components={d.components}
+            members={d.members}
+            participants={d.participants}
             extras={{
               cgst: halfRate,
               sgst: halfRate,

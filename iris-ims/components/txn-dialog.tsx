@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { FormDialog, Inputs, type Field } from "./form";
-import { TXN_LABEL, nowIST } from "@/lib/format";
+import { TXN_LABEL, todayIST } from "@/lib/format";
 
 type Opt = [string, string];
 export type TxnOptions = { members: Opt[]; purchases: Opt[]; funds: Opt[]; claims: Opt[]; methods: string[]; me: [string, string]; finance: boolean };
@@ -35,7 +35,7 @@ function TxnFields({ o, preset, types }: { o: TxnOptions; preset: Preset; types:
   if (type === "opening_balance") f.push(sel("receiver_id", "Amount owed to member", o.members, false), sel("fund_id", "…or fund cash", o.funds, false));
   f.push(
     { name: "amount", label: "Amount (₹)", type: "money", required: true },
-    { name: "occurred_at", label: "Date and time (IST)", type: "datetime-local", value: nowIST(), required: true },
+    { name: "occurred_at", label: "Date", type: "date", value: todayIST(), required: true },
     { name: "method", label: "Payment method", list: o.methods },
     { name: "reference_no", label: "UPI / bank reference" },
     { name: "description", label: type === "adjustment" ? "Reason" : "Description", full: true, required: type === "adjustment" },

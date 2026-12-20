@@ -87,9 +87,11 @@ export default async function Purchases({
         <a className='btn' href='/api/export/purchases?format=xlsx'>
           Export
         </a>
-        <Link className='btn btn-primary' href='/purchases/new'>
-          New purchase
-        </Link>
+        {c.canRequest() && (
+          <Link className='btn btn-primary' href='/purchases/new'>
+            New purchase
+          </Link>
+        )}
       </PageHeader>
       <Panel>
         <div className='flex flex-wrap gap-2 border-b border-line p-2'>

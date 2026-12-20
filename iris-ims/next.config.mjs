@@ -7,5 +7,8 @@ const security = [
 export default {
   poweredByHeader: false,
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  // Only affects `npm run dev`: lets you open the dev server by a LAN address (e.g. from a phone) without the page
+  // scripts being blocked. Set DEV_ORIGINS=192.168.1.20,mypc.local to add yours.
+  allowedDevOrigins: (process.env.DEV_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   headers: async () => [{ source: "/:path*", headers: security }],
 };

@@ -1,59 +1,59 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root { --bg: #f7f6fa; --panel: #ffffff; --line: #e5e3ec; --text: #1b1825; --muted: #625d70; --hover: #f3f1f8; --field: #8f899f; --accent: #6846d9; --accent-soft: #efebfc; --on-accent: #ffffff; }
-.dark { --bg: #121017; --panel: #1b1822; --line: #2f2b3a; --text: #eeecf3; --muted: #a39db2; --hover: #25212f; --field: #6f6980; --accent: #a78bfa; --accent-soft: #2a2243; --on-accent: #17121f; color-scheme: dark; }
+/* Ledger-statement world: cool paper-grey workspace, white ruled sheets, navy sidebar, one ink-blue accent. */
+:root {
+  --bg: #f2f4f8; --panel: #ffffff; --panel-head: #f7f8fb; --line: #dde2ea; --line-strong: #c3cbd7;
+  --text: #121c2b; --muted: #566376; --hover: #eef1f6;
+  --accent: #1d4ed8; --accent-soft: #e6edfd; --accent-text: #ffffff;
+  --side: #0f2540; --side-line: #1d3858; --side-text: #b9c8dc; --side-hover: #183253; --side-active: #ffffff;
+  --ok: #0f7a4a; --warn: #a15c00; --bad: #b42318; --info: #1d4ed8;
+  --ok-soft: #e3f4ea; --warn-soft: #fdf0d9; --bad-soft: #fce8e6; --info-soft: #e6edfd; --idle-soft: #eceff4;
+}
+.dark {
+  --bg: #0c121b; --panel: #131b27; --panel-head: #17212f; --line: #243145; --line-strong: #33445d;
+  --text: #e5ebf3; --muted: #92a0b3; --hover: #1a2433;
+  --accent: #6b9bff; --accent-soft: #1b2b4d; --accent-text: #0a1220;
+  --side: #09101a; --side-line: #18243a; --side-text: #8fa1b8; --side-hover: #121c2c; --side-active: #ffffff;
+  --ok: #4cc58a; --warn: #e6a73c; --bad: #ff8277; --info: #6b9bff;
+  --ok-soft: #12301f; --warn-soft: #36280e; --bad-soft: #3a1815; --info-soft: #1b2b4d; --idle-soft: #1c2636;
+  color-scheme: dark;
+}
 @theme inline {
-  --color-bg: var(--bg); --color-panel: var(--panel); --color-line: var(--line); --color-text: var(--text);
-  --color-muted: var(--muted); --color-hover: var(--hover); --color-field: var(--field); --color-accent: var(--accent); --color-accent-soft: var(--accent-soft); --color-on-accent: var(--on-accent);
+  --color-bg: var(--bg); --color-panel: var(--panel); --color-panel-head: var(--panel-head); --color-line: var(--line); --color-line-strong: var(--line-strong); --color-text: var(--text);
+  --color-muted: var(--muted); --color-hover: var(--hover); --color-accent: var(--accent); --color-accent-soft: var(--accent-soft);
+  --color-side: var(--side); --color-side-line: var(--side-line); --color-side-text: var(--side-text); --color-side-hover: var(--side-hover);
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
-body { background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; }
-a.link, button.link { color: var(--accent); } a.link:hover, button.link:hover { text-decoration: underline; }
+html { scrollbar-color: var(--line-strong) transparent; }
+body { background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; font-feature-settings: "cv11", "ss01"; }
+::selection { background: var(--accent); color: var(--accent-text); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+::placeholder { color: var(--muted); opacity: 1; }
+a.link { color: var(--accent); } a.link:hover { text-decoration: underline; text-underline-offset: 2px; }
 
 @layer components {
-  .btn { @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-3.5 text-[13.5px] font-medium whitespace-nowrap cursor-pointer hover:bg-hover disabled:opacity-50 disabled:cursor-default; }
-  .btn-primary { @apply border-accent bg-accent text-on-accent hover:bg-accent hover:opacity-90; }
-  .btn-danger { @apply text-red-600 dark:text-red-400; }
-  .btn-sm { @apply h-7 rounded-md px-2 text-[12.5px]; }
-  .chip { @apply inline-flex h-8 items-center rounded-full border border-line px-3 text-[13px] text-muted hover:bg-hover hover:text-text; }
-  .chip.on { @apply border-transparent bg-accent-soft font-medium text-accent; }
-  .input { @apply h-9 w-full min-w-0 rounded-lg border border-field bg-panel px-2.5 text-[14px] focus:border-accent disabled:opacity-50; }
-  textarea.input { @apply h-auto py-2; }
-  .input[type="file"] { @apply h-auto p-1.5; }
-  .input::file-selector-button { @apply mr-2.5 cursor-pointer rounded-md border-0 bg-accent-soft px-2.5 py-1 text-[13px] font-medium text-accent; }
-  .field { @apply flex flex-col gap-1.5 text-[13px] font-medium text-muted; }
+  .btn { @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-[5px] border border-line-strong bg-panel px-3 text-[12.5px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 hover:bg-hover disabled:opacity-50 disabled:cursor-default; }
+  .btn-primary { @apply border-accent bg-accent text-[var(--accent-text)] hover:bg-accent hover:brightness-110; }
+  .btn-danger { color: var(--bad); }
+  .btn-sm { @apply h-6 px-2 text-[11.5px]; }
+  .input { @apply h-8 w-full min-w-0 rounded-[5px] border border-line-strong bg-panel px-2.5 text-[13px] outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/45; }
+  textarea.input { @apply h-auto py-1.5; }
+  .field { @apply flex flex-col gap-1 text-[12px] font-medium text-muted; }
   .field .input { @apply font-normal text-text; }
   .panel { @apply rounded-xl border border-line bg-panel; }
   .sub { @apply text-[12px] text-muted; }
   .tbl { @apply w-full border-collapse text-left; }
-  .tbl th { @apply border-b border-line px-4 py-2.5 text-[12.5px] font-medium text-muted whitespace-nowrap; }
-  .tbl td { @apply border-b border-line px-4 py-2.5 align-middle; }
+  .tbl th { @apply sticky top-0 z-[1] border-b border-line-strong bg-panel-head px-3 py-2 text-[12px] font-medium text-muted whitespace-nowrap; }
+  .tbl td { @apply border-b border-line px-3 py-2 align-middle; }
   .tbl tbody tr:last-child td { @apply border-b-0; }
+  .tbl tbody tr { @apply transition-colors duration-100; }
   .tbl tbody tr:hover { @apply bg-hover; }
   .num { @apply text-right whitespace-nowrap; }
-
-  .steps { @apply grid grid-cols-4 gap-1.5; }
-  .steps li { @apply border-t-4 border-line pt-2 text-[12.5px] text-muted; }
-  .steps li.done { @apply border-accent font-medium text-text; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-[4px] px-1.5 py-px text-[12px] font-medium whitespace-nowrap; }
 }
-
-/* On a phone each row of a list becomes a small card, with its column names beside the values. */
-@media (max-width: 639px) {
-  .input { font-size: 16px; } /* smaller text makes iOS zoom in on focus */
-  .tbl:has(td[data-label]) { display: block; }
-  .tbl:has(td[data-label]) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .tbl:has(td[data-label]) tbody, .tbl:has(td[data-label]) tr, .tbl td[data-label] { display: block; }
-  .tbl:has(td[data-label]) tr { padding: 10px 16px; border-bottom: 1px solid var(--line); }
-  .tbl:has(td[data-label]) tr:last-child { border-bottom: 0; }
-  .tbl td[data-label] { display: flex; justify-content: flex-end; align-items: center; gap: 8px; border: 0; padding: 3px 0; text-align: right; white-space: normal; }
-  .tbl td[data-label]::before { content: attr(data-label); flex: none; margin-right: auto; color: var(--muted); font-weight: 400; }
-  .tbl td[data-label]:first-child { display: block; text-align: left; padding-bottom: 6px; }
-  .tbl td[data-label]:first-child::before { content: none; }
-  .tbl td[data-label]:empty, .tbl td[data-label] > :empty:not(input, img) { display: none; }
-}
-dialog { margin: auto; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 0; max-height: 90dvh; width: min(580px, calc(100vw - 24px)); }
+dialog { margin: auto; color: var(--text); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; padding: 0; max-height: 90dvh; width: min(560px, calc(100vw - 24px)); box-shadow: 0 12px 32px -8px rgb(10 20 35 / .35); }
 dialog.wide { width: min(900px, calc(100vw - 24px)); }
-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+dialog::backdrop { background: rgb(8 16 28 / 0.55); }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }

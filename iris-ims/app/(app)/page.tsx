@@ -23,15 +23,10 @@ export default async function Overview() {
   return (
     <>
       <PageHeader title='Overview' sub='Calculated live from club records'>
-        {(c.can("self.write") || c.can("finance.manage")) && (
-          <>
-            <Link className='btn btn-primary' href='/reimbursements/new'>
-              Request reimbursement
-            </Link>
-            <Link className='btn' href='/purchases/new'>
-              Add purchase
-            </Link>
-          </>
+        {c.canRequest() && (
+          <Link className='btn btn-primary' href='/purchases/new'>
+            Add purchase
+          </Link>
         )}
         <TxnDialog
           o={o}
@@ -92,9 +87,9 @@ export default async function Overview() {
               : undefined,
           },
           {
-            label: "Common fund balance",
+            label: "Pooled deposits balance",
             value: money(d.fund_balance),
-            href: "/fund",
+            href: "/pools",
           },
           {
             label: "Payments to check",

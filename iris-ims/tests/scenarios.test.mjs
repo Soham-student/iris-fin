@@ -54,6 +54,9 @@ before(async () => {
   }
   for (const [n, role] of [["treasurer", "Treasurer"], ["procurement", "Procurement Manager"], ["inventory", "Inventory Manager"]])
     await sys("insert into ims.member_roles select $1, id from ims.roles where name=$2", [M[n].id, role]);
+  // plain members are read-only; "b" is also allowed to request purchases
+  await sys("insert into ims.roles(name, permissions) values ('Purchase Requester','{purchases.request,self.write}')");
+  await sys("insert into ims.member_roles select $1, id from ims.roles where name='Purchase Requester'", [M.b.id]);
   fund = (await sys("select id from ims.funds limit 1"))[0].id;
   supplier = (await sys("insert into ims.suppliers(name) values ('Test Supplier') returning id"))[0].id;
 });
@@ -226,41 +229,39 @@ test("general members are limited to their own money and cannot escalate", async
   await assert.rejects(as("treasurer", "select ims.set_purchase_status($1,'approved')", [await newPurchase(6000, {}, "b")]), /cannot approve/);
 });
 
-test("a member sees only the purchases, claims and files they are part of; admins see all", async () => {
-  const mine = await newPurchase(400, {}, "a"), theirs = await newPurchase(700, {}, "b");
-  const paid = await post("a", { type: "advance", sender_id: M.a.id, purchase_id: mine, amount_paise: 40000 });
-  await post("b", { type: "advance", sender_id: M.b.id, purchase_id: theirs, amount_paise: 70000 });
-  const file = (who, po, category, n) => as(who, "select ims.add_document($1)", [JSON.stringify({ entity: "purchase", entity_id: po, sha256: n, path: n, file_name: n, mime: "application/pdf", size_bytes: 10, category })]);
-  await file("b", theirs, "invoice", "bill-b");
-  await file("b", theirs, "quotation", "quote-b");
-  const both = await claim([mine, theirs]), other = await claim([await newPurchase(50)]);
-  const ids = async (who, sql) => (await as(who, sql)).map((r) => r.id);
-  for (const [table, col] of [["purchases", "id"], ["purchase_money", "purchase_id"], ["purchase_items", "purchase_id"], ["claim_purchases", "purchase_id"]]) {
-    const sql = `select ${col} as id from ims.${table}`;
-    const a = await ids("a", sql), admin = await ids("admin", sql);
-    assert.ok(a.includes(mine) && !a.includes(theirs), `${table}: own only`);
-    assert.ok(admin.includes(mine) && admin.includes(theirs), `${table}: admin sees all`);
-  }
-  const claims = await ids("a", "select id from ims.claims");
-  assert.ok(claims.includes(both) && !claims.includes(other));
-  assert.equal((await as("a", "select * from ims.documents where file_name in ('bill-b','quote-b')")).length, 0);
-  assert.equal((await as("admin", "select * from ims.documents where file_name in ('bill-b','quote-b')")).length, 2);
-  // the same UPI payment cannot be sent in again under another purchase, even by somebody who cannot see the first
-  const ref = { type: "advance", sender_id: M.c.id, purchase_id: await newPurchase(20, {}, "c"), amount_paise: 2000, reference_no: "UPI-ONCE", idempotency_key: "once" };
-  await post("c", ref);
-  const used = async (who, amount, key) => (await as(who, "select ims.payment_already_used(' upi-once ',$1,$2) u", [amount, key]))[0].u;
-  assert.equal(await used("a", 2000, "other"), true);
-  assert.equal(await used("c", 2000, "once"), false, "a retry of the same request is not a duplicate");
-  assert.equal(await used("a", 1999, "other"), false);
-  // still readable after a rejection, so the reason can be shown
-  await as("treasurer", "select ims.reject_txn($1,'wrong amount')", [paid]);
-  assert.ok((await ids("a", "select id from ims.purchases")).includes(mine));
-  // a project's cost is the full figure or nothing, never the sum of what the viewer may open
-  const project = (await as("admin", "insert into ims.projects(name) values ('Cost') returning id"))[0].id;
-  await advance("b", await newPurchase(900, { project_id: project }), 900);
-  const cost = async (who) => (await as(who, "select ims.project_spent($1) v", [project]))[0].v;
-  assert.equal(await cost("a"), null);
-  assert.equal(Number(await cost("admin")), 90000);
+test("a plain member is read-only: no purchases, stock or BOM writes, but own payments still work", async () => {
+  const item = JSON.stringify({ supplier_id: supplier, items: [{ name: "Part", qty: 1, unit_price_paise: 100 }] });
+  await assert.rejects(as("c", "select ims.save_purchase($1)", [item]), /permission/);
+  assert.ok((await as("b", "select ims.save_purchase($1) id", [item]))[0].id, "a role with purchases.request may request");
+  const tool = (await sys("insert into ims.components(name,is_tool,qty_total) values ('Drill',true,2) returning id"))[0].id;
+  await assert.rejects(as("c", "select ims.move_stock($1)", [JSON.stringify({ component_id: tool, type: "borrow", qty: 1 })]), /permission/);
+  const pr = (await sys("insert into ims.projects(name, lead_id) values ('Rover',$1) returning id", [M.c.id]))[0].id;
+  await assert.rejects(as("c", "select ims.add_bom_entry($1)", [JSON.stringify({ project_id: pr, component_id: tool, required_qty: 1 })]), /permission/);
+  await assert.rejects(as("c", "update ims.projects set name='x' where id=$1 returning id", [pr]).then((r) => { if (!r.length) throw new Error("permission: no row updated"); }), /permission/);
+  const po = await newPurchase(100);
+  assert.ok(await post("c", { type: "advance", sender_id: M.c.id, purchase_id: po, amount_paise: 100 }), "own payment still allowed");
+});
+
+test("split_purchase: shares unpaid, or buyer paid first, both repay each person only their share", async () => {
+  const split = (po, buyer, shares) => as("admin", "select ims.split_purchase($1) n", [JSON.stringify({ purchase_id: po, buyer_id: M[buyer].id, verified: true, shares: shares.map(([n, r]) => ({ member_id: M[n].id, paise: r * 100 })) })]);
+  const bears = async (po) => Object.fromEntries((await as("admin", "select holder, contributed from ims.purchase_contributors($1)", [po])).map((r) => [r.holder, Number(r.contributed)]));
+  const four = [["a", 250], ["b", 250], ["c", 250], ["d", 250]];
+  // 1. nothing paid yet: everyone's share is their own payment
+  const po1 = await newPurchase(1000);
+  assert.equal((await split(po1, "a", four))[0].n, 4);
+  assert.deepEqual(await bears(po1), { a: 25000, b: 25000, c: 25000, d: 25000 });
+  assert.equal((await sys("select ordered_by from ims.purchases where id=$1", [po1]))[0].ordered_by, M.a.id);
+  // 2. buyer paid it all first: the others' shares move off the buyer
+  const po2 = await newPurchase(1000);
+  await advance("a", po2, 1000);
+  assert.equal((await split(po2, "a", four))[0].n, 3);
+  assert.deepEqual(await bears(po2), { a: 25000, b: 25000, c: 25000, d: 25000 });
+  assert.equal(await spent(po2), 100000, "club expenditure is unchanged by the split");
+  await assert.rejects(split(po2, "a", four), /already recorded/, "running it twice adds nothing");
+  await assert.rejects(split(po2, "a", [["a", 600], ["b", 600]]), /more than the purchase total/);
+  const c = await claim([po2]); await receive(c, 1000);
+  const got = Object.fromEntries((await suggest(c)).map((r) => [r.holder, Number(r.suggested)]));
+  assert.deepEqual(got, { a: 25000, b: 25000, c: 25000, d: 25000 });
 });
 
 test("a member-list manager cannot take over a privileged account or re-enable demo purge", async () => {
@@ -350,6 +351,54 @@ test("deleting a member: only without history, never yourself or the last admini
   await assert.rejects(as("admin2", "select ims.delete_member($1)", [two]), /your own account/);
   assert.equal((await as("admin", "select ims.delete_member($1) u", [two]))[0].u, uid);
   await sys("delete from auth.users where id=$1", [uid]);
+});
+
+test("a bill is split equally between the people sharing it, per bill, and repaid per bill", async () => {
+  const po = await newPurchase(500);
+  const who = [M.a, M.b, M.c, M.d, M.e].map((m) => m.id);
+  await as("admin", "select ims.set_participants($1,$2::uuid[])", [po, who]);
+  let rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [po]);
+  assert.equal(rows.length, 5);
+  assert.ok(rows.every((r) => Number(r.share) === 10000 && Number(r.contributed) === 0));
+  // someone with no permission cannot change the split
+  await assert.rejects(as("a", "select ims.set_participants($1,$2::uuid[])", [po, [M.a.id]]), /permission/i);
+
+  // each pays their share
+  for (const n of ["a", "b", "c", "d", "e"]) await advance(n, po, 100);
+  rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [po]);
+  assert.ok(rows.every((r) => Number(r.contributed) === 10000 && Number(r.owed) === 10000));
+  // paid contributors cannot be removed from the bill
+  await assert.rejects(as("admin", "select ims.set_participants($1,$2::uuid[])", [po, who.slice(1)]), /already paid/);
+
+  // the club is repaid for this bill only: each gets their own share back, nobody else's
+  const cl = await claim([po]);
+  await receive(cl, 500);
+  const dist = await as("treasurer", "select * from ims.suggest_distribution($1)", [cl]);
+  assert.equal(dist.length, 5);
+  assert.ok(dist.every((r) => Number(r.suggested) === 10000));
+  await as("treasurer", "select ims.confirm_distribution($1)", [JSON.stringify({ claim_id: cl, lines: dist.map((r) => ({ purchase_id: r.purchase_id, member_id: r.member_id, amount_paise: r.suggested })) })]);
+  rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [po]);
+  assert.ok(rows.every((r) => Number(r.owed) === 0 && Number(r.returned) === 10000));
+});
+
+test("a late contributor changes everyone's share, and rebalancing moves the money between people", async () => {
+  const po = await newPurchase(300);
+  await as("admin", "select ims.set_participants($1,$2::uuid[])", [po, [M.a.id, M.b.id, M.c.id]]);
+  for (const n of ["a", "b", "c"]) await advance(n, po, 100);
+  await as("admin", "select ims.set_participants($1,$2::uuid[])", [po, [M.a.id, M.b.id, M.c.id, M.d.id]]);
+  let rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [po]);
+  assert.ok(rows.every((r) => Number(r.share) === 7500));
+  // d pays a, b and c 25 each... one transfer per overpaid person
+  for (const n of ["a", "b", "c"])
+    await post("admin", { type: "member_transfer", sender_id: M.d.id, receiver_id: M[n].id, purchase_id: po, amount_paise: 2500, verified: true });
+  rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [po]);
+  assert.ok(rows.every((r) => Number(r.contributed) === 7500 && Number(r.owed) === 7500));
+  assert.equal(rows.length, 4);
+  // the remainder paise go to the first people so the shares always add up to the bill
+  const odd = await newPurchase(100);
+  await as("admin", "select ims.set_participants($1,$2::uuid[])", [odd, [M.a.id, M.b.id, M.c.id]]);
+  rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [odd]);
+  assert.equal(rows.reduce((t, r) => t + Number(r.share), 0), 10000);
 });
 
 test("demo data loads, reconciles and can be removed", async () => {

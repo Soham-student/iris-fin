@@ -26,11 +26,9 @@ export default async function Member({ params, searchParams }: { params: Promise
       totals: (await q("select * from ims.member_totals($1)", [m.id]))[0],
       txns: seesHistory ? await q<Txn>(sql, args) : [],
       bought: seesHistory ? await q(
-        `select p.id, p.po_no, p.purchase_date, pr.name as project, (select string_agg(name, ', ') from ims.purchase_items i where i.purchase_id=p.id) as items,
-           coalesce(sum(x.amount_paise) filter (where x.kind='contrib'),0) as paid, coalesce(sum(x.amount_paise) filter (where x.kind='returned'),0) as returned,
-           coalesce(sum(x.amount_paise) filter (where x.kind='claim'),0) as due
-         from ims.postings x join ims.purchases p on p.id=x.purchase_id left join ims.projects pr on pr.id=p.project_id
-         where x.active and x.member_id=$1 group by p.id, pr.name order by p.purchase_date desc limit 100`, [m.id]) : [],
+        `select b.purchase_id as id, b.po_no, b.purchase_date, b.project, b.share, b.contributed as paid, b.returned, b.owed as due,
+           (select string_agg(name, ', ') from ims.purchase_items i where i.purchase_id=b.purchase_id) as items
+         from ims.bill_contributions() b where b.member_id=$1 order by b.purchase_date desc, b.po_no limit 100`, [m.id]) : [],
       look: await lookups(q),
       projects: await options.projects(q),
       roles: await q("select r.id, r.name, exists(select 1 from ims.member_roles mr where mr.role_id=r.id and mr.member_id=$1) as has from ims.roles r order by r.name", [m.id]),
@@ -70,7 +68,7 @@ export default async function Member({ params, searchParams }: { params: Promise
             ? <ActionButton action="resetByEmail" hidden={{ member_id: m.id }} confirm="Email this member a link to choose a new password?">Email password reset</ActionButton>
             : <ActionButton action="inviteMember" hidden={{ member_id: m.id }}>Send set-password email</ActionButton>}
           {!own && (!d.elevated || c.can("roles.manage")) && (
-            <ActionButton action="deleteMember" hidden={{ member_id: m.id }} className="btn text-red-600"
+            <ActionButton action="deleteMember" hidden={{ member_id: m.id }} className="btn text-[var(--bad)]"
               confirm={`Permanently delete ${m.full_name}? This cannot be undone. A member who has purchases, payments, stock or documents on record cannot be deleted: archive them instead.`}>
               Delete
             </ActionButton>
@@ -84,13 +82,12 @@ export default async function Member({ params, searchParams }: { params: Promise
       </PageHeader>
       <Notice search={s} />
 
-      {t && <Stats items={[
-        { label: "Total personal advances", value: val(t?.contributed), note: t?.unverified ? `${money(t.unverified)} paid but unverified` : undefined },
+      <Stats items={[
+        { label: "Total paid towards bills", value: val(t?.contributed), note: t?.unverified ? `${money(t.unverified)} paid but unverified` : undefined },
         { label: "Reimbursements received", value: val(t?.returned) },
         { label: "Outstanding owed to member", value: val(t?.outstanding), warn: t?.outstanding > 0 },
-        { label: "Common fund deposit", value: val(t?.deposit) },
-        { label: "Pending fund contribution", value: val(t?.pending_contribution), warn: t?.pending_contribution > 0 },
-      ]} />}
+        { label: "Shares still to pay", value: t ? money(d.bought.reduce((a: number, r: any) => a + (r.share == null ? 0 : Math.max(Number(r.share) - Number(r.paid), 0)), 0)) : "Private", warn: d.bought.some((r: any) => r.share != null && Number(r.share) > Number(r.paid)) },
+      ]} />
 
       <Panel title="Details">
         <Details rows={[["Department", m.department], ["Year", m.year_of_study], ["Batch", m.batch], ["Teams", teamNames], ["Joined", fmtDate(m.joined_on)],
@@ -98,15 +95,16 @@ export default async function Member({ params, searchParams }: { params: Promise
       </Panel>
 
       {!seesHistory ? <Panel><p className="p-3 text-muted">Transaction history and payment proofs are visible only to this member and finance officers.</p></Panel> : <>
-        <Panel title="What was paid for">
+        <Panel title="Bill by bill: what this member paid and is owed">
           <Table rows={d.bought} empty="No purchases yet." cols={[
             { h: "Purchase", cell: (r: any) => <Link className="link" href={`/purchases/${r.id}`}>{r.po_no}</Link> },
             { h: "Date", cell: (r: any) => fmtDate(r.purchase_date) },
             { h: "Items", cell: (r: any) => r.items },
             { h: "Project", cell: (r: any) => r.project ?? "—" },
-            { h: "Paid share", num: true, cell: (r: any) => money(r.paid) },
-            { h: "Returned", num: true, cell: (r: any) => money(r.returned) },
-            { h: "Still owed", num: true, cell: (r: any) => <b>{money(r.due)}</b> },
+            { h: "Share", num: true, cell: (r: any) => (r.share == null ? "—" : money(r.share)) },
+            { h: "Paid", num: true, cell: (r: any) => money(r.paid) },
+            { h: "Paid back", num: true, cell: (r: any) => money(r.returned) },
+            { h: "To get back", num: true, cell: (r: any) => <b>{money(r.due)}</b> },
           ]} />
         </Panel>
         <Panel title="Transaction history">

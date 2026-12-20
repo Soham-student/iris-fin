@@ -15,9 +15,9 @@ import { ActionButton, ActionForm, Modal, FormDialog } from "@/components/form";
 import { Attachments, Uploader } from "@/components/attachments";
 import { TxnTable } from "@/components/txn";
 import { TxnDialog } from "@/components/txn-dialog";
-import { money, fmtDate, nice, qty, todayIST, nowIST } from "@/lib/format";
-import { options, reimbursements, txnQuery, type Txn } from "@/lib/queries";
-import { ReimbursementSteps } from "@/components/reimbursements";
+import { SplitPurchase } from "@/components/split-purchase";
+import { money, fmtDate, nice, qty, todayIST } from "@/lib/format";
+import { options, txnQuery, type Txn } from "@/lib/queries";
 import { txnOptions } from "@/lib/txn-options";
 import { attachmentsFor } from "@/lib/attachments";
 import { invoiceStatus, reimbStatus } from "@/lib/status";
@@ -53,10 +53,12 @@ export default async function Purchase({
         "select i.*, c.part_id from ims.purchase_items i left join ims.components c on c.id=i.component_id where i.purchase_id=$1 order by i.name",
         [p.id],
       ),
-      contributors: await q("select * from ims.purchase_contributors($1)", [
-        p.id,
-      ]),
-      mine: (await reimbursements(q, { member: c.me.id, purchase: p.id }))[0],
+      contributors: await q(
+        "select * from ims.bill_contributions() where purchase_id=$1",
+        [p.id],
+      ),
+      sharers: await q("select member_id, full_name from ims.bill_participants($1)", [p.id]),
+      allMembers: await options.members(q),
       txns: await q<Txn>(sql, args),
       files: await attachmentsFor(q, "purchase", p.id),
       claims: await q(
@@ -81,7 +83,8 @@ export default async function Purchase({
     (manage || inv) &&
     ["approved", "ordered", "shipped", "partially_received"].includes(p.status);
   const toStock = d.items.filter((i: any) => i.received_qty > i.stocked_qty);
-  const due = p.total_paise - p.paid_paise;
+  const held = new Map<string, number>(d.contributors.map((r: any) => [r.member_id ?? `fund:${r.fund_id}`, Number(r.contributed)]));
+  const bears = (k: string) => held.get(k) ?? 0;
   const step = (
     status: string,
     label: string,
@@ -379,66 +382,87 @@ export default async function Purchase({
       </Panel>
 
       <Panel
-        title='Payment contributors'
+        title='Who pays what'
         actions={
           <>
-            {finance && due > 0 && p.status !== "cancelled" && (
-              <Modal
-                label='Record contributions'
-                title={`Who paid for ${p.po_no}?`}
-                className='btn btn-primary'>
-                <ActionForm
-                  action='contributions'
-                  hidden={{ purchase_id: p.id }}
-                  submit='Record payments'
-                  className='p-4'>
-                  <p className='text-muted'>
-                    {money(due)} is unpaid. Enter amounts only for those who
-                    paid. Nothing is split automatically.
-                  </p>
-                  <div className='grid grid-cols-2 gap-2'>
-                    <label className='field'>
-                      <span>Date and time</span>
+            {finance && p.status !== "cancelled" && (
+              <SplitPurchase
+                purchaseId={p.id}
+                title={p.po_no}
+                total={p.total_paise}
+                buyer={p.ordered_by ?? p.requested_by ?? ""}
+                methods={o.methods}
+                today={todayIST()}
+                people={[
+                  ...o.members.map(([v, l]) => ({ key: v, label: l, bears: bears(v) })),
+                  ...o.funds.map(([v, l]) => ({ key: `fund:${v}`, label: `${l} (fund)`, bears: bears(`fund:${v}`) })),
+                ]}
+              />
+            )}
+            {(manage || finance || ownRequest) && p.status !== "cancelled" && (
+              <FormDialog
+                label={d.sharers.length ? "Change who shares" : "Split between people"}
+                title={`Who is chipping in for ${p.po_no}?`}
+                action='setParticipants'
+                hidden={{ purchase_id: p.id }}
+                submit='Save split'>
+                <p className='text-muted'>
+                  The bill ({money(p.total_paise)}) is divided equally between
+                  the people you tick. Someone who has already paid cannot be
+                  removed.
+                </p>
+                <div className='grid grid-cols-2 gap-x-4 gap-y-1'>
+                  {d.allMembers.map(([v, l]: [string, string]) => (
+                    <label key={v} className='flex items-center gap-2'>
                       <input
-                        className='input'
-                        type='datetime-local'
-                        name='occurred_at'
-                        defaultValue={nowIST()}
+                        type='checkbox'
+                        name='participant'
+                        value={v}
+                        defaultChecked={d.sharers.some((x: any) => x.member_id === v)}
                       />
-                    </label>
-                    <label className='field'>
-                      <span>Method</span>
-                      <input className='input' name='method' list='pm' />
-                      <datalist id='pm'>
-                        {o.methods.map((m) => (
-                          <option key={m} value={m} />
-                        ))}
-                      </datalist>
-                    </label>
-                  </div>
-                  {[
-                    ...o.funds.map(([v, l]) => [`fund:${v}`, `${l} (fund)`]),
-                    ...o.members,
-                  ].map(([v, l]) => (
-                    <label
-                      key={v}
-                      className='grid grid-cols-[1fr_9rem] items-center gap-2'>
-                      <span>{l}</span>
-                      <input
-                        className='input'
-                        name={`amt_${v}`}
-                        inputMode='decimal'
-                        placeholder='₹ 0'
-                      />
+                      {l}
                     </label>
                   ))}
-                  <label className='flex gap-2'>
-                    <input type='checkbox' name='verified' /> I have checked
-                    these payments (mark verified)
-                  </label>
-                </ActionForm>
-              </Modal>
+                </div>
+              </FormDialog>
             )}
+            {(manage || finance || ownRequest) &&
+              p.status !== "cancelled" &&
+              d.sharers.length > 0 && (
+                <FormDialog
+                  label='Add a late contributor'
+                  title='Someone else is joining this bill'
+                  action='addContributor'
+                  hidden={{ purchase_id: p.id }}
+                  submit='Add and recalculate'>
+                  <label className='field'>
+                    <span>Member</span>
+                    <select className='input' name='member_id' required defaultValue=''>
+                      <option value='' disabled>
+                        Choose…
+                      </option>
+                      {d.allMembers
+                        .filter(([v]: [string, string]) => !d.sharers.some((x: any) => x.member_id === v))
+                        .map(([v, l]: [string, string]) => (
+                          <option key={v} value={v}>
+                            {l}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <p className='text-muted'>
+                    Everyone's equal share is recalculated for the new number
+                    of people.
+                  </p>
+                  {finance && (
+                    <label className='flex gap-2'>
+                      <input type='checkbox' name='rebalance' defaultChecked />
+                      The new person pays the others back now (records the
+                      transfers so the amounts match the new shares)
+                    </label>
+                  )}
+                </FormDialog>
+              )}
             {p.status !== "cancelled" && (
               <>
                 <TxnDialog
@@ -460,12 +484,12 @@ export default async function Purchase({
           rows={d.contributors}
           empty={
             c.can("finance.view") || d.sharesVisible
-              ? "No payments recorded."
+              ? "Nobody has been added yet. Use “Split between people” to say who is chipping in."
               : "Individual contributions are visible to finance officers. None of yours are recorded here."
           }
           cols={[
             {
-              h: "Contributor",
+              h: "Person",
               cell: (r: any) =>
                 r.member_id ? (
                   <Link className='link' href={`/members/${r.member_id}`}>
@@ -475,12 +499,23 @@ export default async function Purchase({
                   r.holder
                 ),
             },
-            { h: "Bears", num: true, cell: (r: any) => money(r.contributed) },
-            { h: "Returned", num: true, cell: (r: any) => money(r.returned) },
             {
-              h: "Still owed",
+              h: "Share",
               num: true,
-              cell: (r: any) => <b>{money(r.outstanding)}</b>,
+              cell: (r: any) => (r.share == null ? "—" : money(r.share)),
+            },
+            { h: "Paid", num: true, cell: (r: any) => money(r.contributed) },
+            {
+              h: "Still to pay",
+              num: true,
+              cell: (r: any) =>
+                r.share == null ? "—" : money(Math.max(Number(r.share) - Number(r.contributed), 0)),
+            },
+            { h: "Paid back", num: true, cell: (r: any) => money(r.returned) },
+            {
+              h: "To get back",
+              num: true,
+              cell: (r: any) => <b>{money(r.owed)}</b>,
             },
           ]}
         />

@@ -40,21 +40,13 @@ export default async function Bom({
             )
           )[0].v
         : 0,
-      mine: pid
-        ? (
-            await q(
-              "select 1 from ims.projects p where p.id=$1 and (p.lead_id=$2 or exists (select 1 from ims.project_members pm where pm.project_id=p.id and pm.member_id=$2))",
-              [pid, c.me.id],
-            )
-          ).length > 0
-        : false,
       look: await lookups(q),
       suppliers: await options.suppliers(q),
       members: await options.members(q),
       components: await options.components(q),
     };
   });
-  const canEdit = c.can("bom.edit") || (d.mine && c.can("self.write"));
+  const canEdit = c.can("bom.edit");
   const createFields: Field[] = [
     { name: "name", label: "Part name", required: true },
     { name: "url", label: "Product link", type: "url", full: true },
@@ -314,7 +306,7 @@ export default async function Bom({
                     <b
                       className={
                         r.shortage_qty > 0
-                          ? "text-red-600 dark:text-red-400"
+                          ? "text-[var(--bad)]"
                           : ""
                       }>
                       {qty(r.shortage_qty)}
@@ -389,7 +381,7 @@ export default async function Bom({
               ]}
             />
           </Panel>
-          {short.length > 0 && c.can("self.write") && (
+          {short.length > 0 && c.canRequest() && (
             <Panel title='Create a purchase request from shortages'>
               <ToPurchase pid={d.pid} suppliers={d.suppliers} />
             </Panel>

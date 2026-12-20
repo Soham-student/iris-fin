@@ -23,7 +23,11 @@ export function PurchaseEditor({
   items,
   components,
   extras,
+  members = [],
+  participants = [],
 }: {
+  members?: [string, string][];
+  participants?: string[];
   id?: string;
   header: Field[];
   items?: Item[];
@@ -32,6 +36,7 @@ export function PurchaseEditor({
 }) {
   const [rows, setRows] = useState<Item[]>(items?.length ? items : [blank()]);
   const [x, setX] = useState(extras);
+  const [picked, setPicked] = useState<string[]>(participants);
   const set = (i: number, patch: Partial<Item>) =>
     setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const byName = (name: string) =>
@@ -56,6 +61,41 @@ export function PurchaseEditor({
       }}
       submit={id ? "Save changes" : "Create purchase"}>
       <Inputs fields={header} />
+      {members.length > 0 && (
+        <fieldset className='rounded-md border border-line p-3'>
+          <legend className='px-1 text-[12.5px] font-medium'>
+            Who is chipping in for this bill?
+          </legend>
+          <input type='hidden' name='participants_shown' value='1' />
+          <p className='mb-2 text-[12px] text-muted'>
+            The bill is divided equally between the people you tick
+            {picked.length > 0 && total > 0
+              ? ` — about ${money(Math.round(total / picked.length))} each`
+              : ""}
+            . You can add someone later and the shares are recalculated.
+          </p>
+          <div className='grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3'>
+            {members.map(([v, l]) => (
+              <label key={v} className='flex items-center gap-2'>
+                <input
+                  type='checkbox'
+                  name='participant'
+                  value={v}
+                  checked={picked.includes(v)}
+                  onChange={(e) =>
+                    setPicked(
+                      e.target.checked
+                        ? [...picked, v]
+                        : picked.filter((x) => x !== v),
+                    )
+                  }
+                />
+                {l}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <label className='field max-w-xl'>
         <span>PDF invoice (optional, up to 3 MB)</span>
         <input

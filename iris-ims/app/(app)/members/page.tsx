@@ -142,7 +142,7 @@ export default async function Members({
                       {r.full_name}
                     </span>
                     {r.is_demo && (
-                      <span className='ml-1 text-[10px] text-amber-600'>
+                      <span className='ml-1 text-[10px] text-[var(--warn)]'>
                         DEMO
                       </span>
                     )}

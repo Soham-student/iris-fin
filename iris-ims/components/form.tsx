@@ -52,7 +52,7 @@ export function Inputs({ fields }: { fields: Field[] }) {
 export function Message({ state }: { state: State }) {
   return (
     <>
-      {state.error && <p role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-2.5 py-1.5 text-red-700 dark:text-red-300">{state.error}</p>}
+      {state.error && <p role="alert" className="rounded-md border border-[var(--bad)]/40 bg-[var(--bad-soft)] px-2.5 py-1.5 text-[var(--bad)]">{state.error}</p>}
       {state.secret && (
         <div className="rounded-md border border-accent bg-accent-soft p-2.5">
           <p className="mb-1 font-medium">Copy this now. It will not be shown again.</p>
@@ -153,7 +153,7 @@ export function ActionForm({ id, action, hidden, submit, children, className = "
       <HiddenInputs action={action} hidden={hidden} state={state} />
       {children}
       <Message state={state} />
-      {state.ok && !state.secret && <p className="text-emerald-600 dark:text-emerald-400">{state.ok}</p>}
+      {state.ok && !state.secret && <p className="text-[var(--ok)]">{state.ok}</p>}
       <div><button className="btn btn-primary" disabled={busy}>{busy ? "Working…" : submit}</button></div>
     </form>
   );
@@ -163,12 +163,12 @@ export function ActionForm({ id, action, hidden, submit, children, className = "
 export function ActionButton({ action, hidden, children, confirm, className = "btn", done }: { action: string; hidden?: Hidden; children: React.ReactNode; confirm?: string; className?: string; done?: boolean }) {
   const { state, onSubmit, busy } = useKeptAction();
   // `done`: the button is no longer needed, but the component stays so that its success message can be read.
-  if (done) return state.ok ? <span role="status" className="self-center text-emerald-600 dark:text-emerald-400">{state.ok}</span> : null;
+  if (done) return state.ok ? <span role="status" className="self-center text-[var(--ok)]">{state.ok}</span> : null;
   return (
     <form className="inline-flex flex-col items-start" onSubmit={(e) => { if (confirm && !window.confirm(confirm)) return e.preventDefault(); onSubmit(e); }}>
       <HiddenInputs action={action} hidden={hidden} state={state} />
       <button className={className} disabled={busy}>{busy ? "…" : children}</button>
-      {state.error && <span role="alert" className="max-w-64 whitespace-normal text-[11.5px] text-red-600">{state.error}</span>}
+      {state.error && <span role="alert" className="max-w-64 whitespace-normal text-[11.5px] text-[var(--bad)]">{state.error}</span>}
       {state.secret && <pre className="mt-1 max-w-80 whitespace-pre-wrap break-all rounded border border-accent p-1.5 text-[11.5px] select-all">{state.secret}</pre>}
     </form>
   );
