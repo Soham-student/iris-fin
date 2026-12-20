@@ -24,9 +24,14 @@ export default async function Overview() {
     <>
       <PageHeader title='Overview' sub='Calculated live from club records'>
         {c.canRequest() && (
-          <Link className='btn btn-primary' href='/purchases/new'>
-            Add purchase
-          </Link>
+          <>
+            <Link className='btn btn-primary' href='/reimbursements/new'>
+              Request reimbursement
+            </Link>
+            <Link className='btn' href='/purchases/new'>
+              Add purchase
+            </Link>
+          </>
         )}
         <TxnDialog
           o={o}
@@ -213,7 +218,7 @@ async function MyOverview() {
   return (
     <>
       <PageHeader title={`Hello, ${c.me.full_name.split(" ")[0]}`} sub='Your purchases and the money the club owes you'>
-        {c.can("self.write") && (
+        {c.canRequest() && (
           <>
             <Link className='btn btn-primary' href='/reimbursements/new'>
               Request reimbursement
@@ -229,7 +234,7 @@ async function MyOverview() {
           { label: "Still owed to you", value: money(t.outstanding), href: "/reimbursements?view=open", warn: t.outstanding > 0 },
           { label: "Paid back to you", value: money(t.returned), href: "/reimbursements?view=paid" },
           { label: "Being checked", value: money(t.unverified), href: "/reimbursements?view=check" },
-          { label: "Left to deposit in the fund", value: money(t.pending_contribution), href: "/fund" },
+          { label: "Left to deposit in the fund", value: money(t.pending_contribution), href: "/pools" },
         ]}
       />
       <Panel
@@ -244,9 +249,9 @@ async function MyOverview() {
         <ReimbursementTable
           rows={d.rows}
           empty={
-            c.me.status === "active"
+            c.canRequest()
               ? "Nothing here yet. Bought something for the club? Request a reimbursement to get your money back."
-              : "Your past payments are listed under My payments."
+              : "Nothing here yet. Your payments are listed in the Financial Ledger."
           }
         />
       </Panel>

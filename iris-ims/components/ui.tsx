@@ -65,7 +65,7 @@ export function Money({ v, strong }: { v: number; strong?: boolean }) {
 }
 
 export type Col<T> = { h: React.ReactNode; cell: (row: T) => React.ReactNode; num?: boolean; hide?: boolean };
-export function Table<T>({ cols, rows, empty = "Nothing here yet." }: { cols: Col<T>[]; rows: T[]; empty?: React.ReactNode }) {
+export function Table<T>({ cols, rows, empty = "Nothing here yet.", rowKey }: { cols: Col<T>[]; rows: T[]; empty?: React.ReactNode; rowKey?: (row: T) => string }) {
   if (!rows.length) return <div className="px-3 py-10 text-center text-muted">{empty}</div>;
   const shown = cols.filter((c) => !c.hide);
   return (

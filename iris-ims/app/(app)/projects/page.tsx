@@ -12,7 +12,7 @@ export default async function Projects({ searchParams }: { searchParams: Promise
   const d = await c.db(async (q) => ({
     rows: await q(
       `select p.id, p.code, p.name, p.kind, p.status, p.deadline, p.budget_paise, p.category, m.full_name as lead, count(*) over() as total,
-         coalesce((select sum(mn.paid_paise) from ims.purchases po join ims.purchase_money mn on mn.purchase_id=po.id where po.project_id=p.id),0) as spent,
+         ims.project_spent(p.id) as spent,
          (select round(avg(fulfilment)*100) from ims.bom_status b where b.project_id=p.id) as completion
        from ims.projects p left join ims.members m on m.id=p.lead_id where ($1='' or p.name ilike '%'||$1||'%' or p.code ilike '%'||$1||'%') and ($3='' or p.kind=$3)
        order by p.status, p.name limit ${PAGE_SIZE} offset $2`, [s.q ?? "", (pageNo(s) - 1) * PAGE_SIZE, s.kind === "project" || s.kind === "event" ? s.kind : ""]),
@@ -38,7 +38,7 @@ export default async function Projects({ searchParams }: { searchParams: Promise
           { h: "Status", cell: (r: any) => <Badge value={r.status} /> },
           { h: "Deadline", cell: (r: any) => fmtDate(r.deadline) },
           { h: "Budget", num: true, cell: (r: any) => money(r.budget_paise) },
-          { h: "Spent", num: true, cell: (r: any) => <span className={r.budget_paise && r.spent > r.budget_paise ? "text-[var(--bad)]" : ""}>{money(r.spent)}</span> },
+          { h: "Spent", num: true, cell: (r: any) => <span className={r.budget_paise && r.spent > r.budget_paise ? "text-[var(--bad)]" : ""}>{r.spent === null ? "—" : money(r.spent)}</span> },
           { h: "BOM", num: true, cell: (r: any) => (r.completion === null ? "—" : `${r.completion}%`) },
         ]} />
         <Pager search={s} total={d.rows[0]?.total ?? 0} path="/projects" />

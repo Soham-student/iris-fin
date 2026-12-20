@@ -9,7 +9,7 @@ import type { Field } from "@/components/form";
 export default async function NewReimbursement() {
   const c = await ctx();
   const finance = c.can("finance.manage");
-  if (!finance && !c.can("self.write")) return <NoAccess title="Request reimbursement" />;
+  if (!c.canRequest()) return <NoAccess title="Request reimbursement" />;
   const d = await c.db(async (q) => ({
     members: finance ? await options.members(q) : [],
     suppliers: await options.suppliers(q),

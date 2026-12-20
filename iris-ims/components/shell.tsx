@@ -112,7 +112,6 @@ export function Shell({
   roles,
   readOnly,
   demo,
-  role,
   perms,
   active,
   children,
@@ -123,14 +122,14 @@ export function Shell({
   roles: string;
   readOnly: boolean;
   demo: boolean;
-  role: string;
   perms: string[];
   active: boolean;
   children: React.ReactNode;
 }) {
   const path = usePathname();
-  const nav = navFor((p) => perms.includes("*") || perms.includes(p), active);
-  const here = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const can = (...list: string[]) => ["*", ...list].some((p) => perms.includes(p));
+  // tidiness, not protection: these pages check access themselves
+  const hidden = [!can("purchases.manage") && "/suppliers", !can("finance.view", "projects.manage") && "/budgets"];
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [dark, setDark] = useState(false);
@@ -181,7 +180,7 @@ export function Shell({
         </div>
         <nav className='flex-1 overflow-y-auto px-2 py-2' aria-label='Main'>
           {GROUPS.map((g) => {
-            const items = g.items.filter(([href]) => href !== "/suppliers" || canManageSuppliers);
+            const items = g.items.filter(([href]) => !hidden.includes(href));
             if (!items.length) return null;
             return (
               <div key={g.label ?? "top"} className='mb-1'>
@@ -255,7 +254,7 @@ export function Shell({
           <div className='border-b border-[var(--warn)]/40 bg-[var(--warn-soft)] px-3 py-1.5 md:px-6'>
             <b>Demonstration data.</b> Anything you record now is deleted with
             it.{" "}
-            {(perms.includes("*") || perms.includes("settings.manage")) && (
+            {can("settings.manage") && (
               <>
                 Remove it in{" "}
                 <Link className='link' href='/settings?tab=data'>
@@ -267,7 +266,7 @@ export function Shell({
           </div>
         )}
         {!active && (
-          <div className='border-b border-amber-500/40 bg-amber-500/10 px-4 py-2 md:px-6'>
+          <div className='border-b border-[var(--warn)]/40 bg-[var(--warn-soft)] px-3 py-1.5 md:px-6'>
             <b>Your membership is not active.</b> You can still see your own past payments. Ask an administrator to
             change this.
           </div>

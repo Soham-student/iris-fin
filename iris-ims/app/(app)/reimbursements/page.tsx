@@ -7,6 +7,10 @@ import {
   Tabs,
   Badge,
   Stats,
+  Pager,
+  pageNo,
+  qs,
+  PAGE_SIZE,
   type Search,
 } from "@/components/ui";
 import { FormDialog } from "@/components/form";
@@ -49,7 +53,7 @@ async function Requests({ s, all }: { s: Search; all: boolean }) {
       <PageHeader
         title={all ? "Reimbursements" : "My reimbursements"}
         sub={all ? "Everyone's payments, and the money on its way back to them" : "What you paid for the club, and what has come back to you"}>
-        {(c.can("self.write") || c.can("finance.manage")) && <Link className="btn btn-primary" href="/reimbursements/new">Request reimbursement</Link>}
+        {c.canRequest() && <Link className="btn btn-primary" href="/reimbursements/new">Request reimbursement</Link>}
       </PageHeader>
       <Stats
         items={[
@@ -63,11 +67,11 @@ async function Requests({ s, all }: { s: Search; all: boolean }) {
       <Panel>
         <nav aria-label="Filter requests" className="flex flex-wrap gap-1.5 border-b border-line p-3">
           {VIEWS.map(([v, label]) => (
-            <Link key={v} href={`/reimbursements${qs({ view: v })}`} className={`chip ${(view ?? "") === v ? "on" : ""}`} aria-current={(view ?? "") === v ? "true" : undefined}>{label}</Link>
+            <Link key={v} href={`/reimbursements${qs({ view: v })}`} className={`btn ${(view ?? "") === v ? "btn-primary" : ""}`} aria-current={(view ?? "") === v ? "true" : undefined}>{label}</Link>
           ))}
         </nav>
         <ReimbursementTable rows={d.rows} people={all} canReview={c.can("finance.manage")}
-          empty={view ? "Nothing matches this filter." : "No requests yet. Bought something for the club? Request a reimbursement to get your money back."} />
+          empty={view ? "Nothing matches this filter." : c.canRequest() ? "No requests yet. Bought something for the club? Request a reimbursement to get your money back." : "No payments recorded yet."} />
         <Pager search={{ view, page: s.page }} total={d.rows[0]?.total ?? 0} path="/reimbursements" />
       </Panel>
     </>
@@ -197,6 +201,7 @@ async function Claims({ s }: { s: Search }) {
           },
         ]}
       />
+      <AdminTabs current="claims" />
       {groups.map((g: any) => (
         <Panel
           key={g.id ?? "none"}
@@ -242,7 +247,7 @@ async function Claims({ s }: { s: Search }) {
               {
                 h: "Invoice",
                 cell: (r: any) =>
-                  r.has_invoice ? "Yes" : <span className='text-red-600'>Missing</span>,
+                  r.has_invoice ? "Yes" : <span className='text-[var(--bad)]'>Missing</span>,
               },
             ]}
           />

@@ -229,6 +229,46 @@ test("general members are limited to their own money and cannot escalate", async
   await assert.rejects(as("treasurer", "select ims.set_purchase_status($1,'approved')", [await newPurchase(6000, {}, "b")]), /cannot approve/);
 });
 
+test("a member sees only the purchases, claims and files they are part of; admins see all", async () => {
+  // an administrator lets General Members raise requests (Settings → Roles)
+  await sys("update ims.roles set permissions = permissions || array['purchases.request'] where name='General Member'");
+  const mine = await newPurchase(400, {}, "a"), theirs = await newPurchase(700, {}, "b");
+  const paid = await post("a", { type: "advance", sender_id: M.a.id, purchase_id: mine, amount_paise: 40000 });
+  await post("b", { type: "advance", sender_id: M.b.id, purchase_id: theirs, amount_paise: 70000 });
+  const file = (who, po, category, n) => as(who, "select ims.add_document($1)", [JSON.stringify({ entity: "purchase", entity_id: po, sha256: n, path: n, file_name: n, mime: "application/pdf", size_bytes: 10, category })]);
+  await file("b", theirs, "invoice", "bill-b");
+  await file("b", theirs, "quotation", "quote-b");
+  const both = await claim([mine, theirs]), other = await claim([await newPurchase(50)]);
+  const ids = async (who, sql) => (await as(who, sql)).map((r) => r.id);
+  for (const [table, col] of [["purchases", "id"], ["purchase_money", "purchase_id"], ["purchase_items", "purchase_id"], ["claim_purchases", "purchase_id"]]) {
+    const sql = `select ${col} as id from ims.${table}`;
+    const a = await ids("a", sql), admin = await ids("admin", sql);
+    assert.ok(a.includes(mine) && !a.includes(theirs), `${table}: own only`);
+    assert.ok(admin.includes(mine) && admin.includes(theirs), `${table}: admin sees all`);
+  }
+  const claims = await ids("a", "select id from ims.claims");
+  assert.ok(claims.includes(both) && !claims.includes(other));
+  assert.equal((await as("a", "select * from ims.documents where file_name in ('bill-b','quote-b')")).length, 0);
+  assert.equal((await as("admin", "select * from ims.documents where file_name in ('bill-b','quote-b')")).length, 2);
+  // the same UPI payment cannot be sent in again under another purchase, even by somebody who cannot see the first
+  const ref = { type: "advance", sender_id: M.c.id, purchase_id: await newPurchase(20, {}, "c"), amount_paise: 2000, reference_no: "UPI-ONCE", idempotency_key: "once" };
+  await post("c", ref);
+  const used = async (who, amount, key) => (await as(who, "select ims.payment_already_used(' upi-once ',$1,$2) u", [amount, key]))[0].u;
+  assert.equal(await used("a", 2000, "other"), true);
+  assert.equal(await used("c", 2000, "once"), false, "a retry of the same request is not a duplicate");
+  assert.equal(await used("a", 1999, "other"), false);
+  // still readable after a rejection, so the reason can be shown
+  await as("treasurer", "select ims.reject_txn($1,'wrong amount')", [paid]);
+  assert.ok((await ids("a", "select id from ims.purchases")).includes(mine));
+  // a project's cost is the full figure or nothing, never the sum of what the viewer may open
+  const project = (await as("admin", "insert into ims.projects(name) values ('Cost') returning id"))[0].id;
+  await advance("b", await newPurchase(900, { project_id: project }), 900);
+  const cost = async (who) => (await as(who, "select ims.project_spent($1) v", [project]))[0].v;
+  assert.equal(await cost("a"), null);
+  assert.equal(Number(await cost("admin")), 90000);
+  await sys("update ims.roles set permissions = array_remove(permissions,'purchases.request') where name='General Member'");
+});
+
 test("a plain member is read-only: no purchases, stock or BOM writes, but own payments still work", async () => {
   const item = JSON.stringify({ supplier_id: supplier, items: [{ name: "Part", qty: 1, unit_price_paise: 100 }] });
   await assert.rejects(as("c", "select ims.save_purchase($1)", [item]), /permission/);

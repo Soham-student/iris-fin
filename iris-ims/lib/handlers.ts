@@ -331,10 +331,7 @@ export const handlers: Record<string, Handler> = {
         q("select ims.set_participants($1,$2::uuid[])", [id, ids]),
       );
     }
-    if (invoiceFile) {
-      const bytes = Buffer.from(await invoiceFile.arrayBuffer());
-      if (bytes.subarray(0, 5).toString("ascii") !== "%PDF-")
-        throw new Error("The selected file is not a valid PDF.");
+    if (invoiceFile && bytes) {
       const path = `${s.uid}/${randomUUID()}.pdf`;
       const storage = adminClient().storage.from(BUCKET);
       const uploaded = await storage.upload(path, bytes, {
@@ -443,7 +440,7 @@ export const handlers: Record<string, Handler> = {
           sender_id: payer,
           purchase_id: purchase,
           amount_paise: paise,
-          occurred_at: date === todayIST() ? null : fromIST(`${date}T12:00`),
+          occurred_at: dateToTs(date),
           method: common.payment_method,
           reference_no: reference,
           verified: finance && bool(f, "verified"),

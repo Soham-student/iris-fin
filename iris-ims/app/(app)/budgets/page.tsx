@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ctx } from "@/lib/auth";
 import { money, fmtDate, todayIST } from "@/lib/format";
-import { PageHeader, Panel, Stats, Table, Badge } from "@/components/ui";
+import { NoAccess, PageHeader, Panel, Stats, Table, Badge } from "@/components/ui";
 import { FormDialog } from "@/components/form";
 
 export default async function BudgetsPage() {
@@ -36,7 +36,7 @@ export default async function BudgetsPage() {
     );
     const projects = await q(
       `select p.id, p.code, p.name, p.kind, p.status, p.start_date, p.deadline, p.budget_paise,
-         coalesce(spent.amount,0)::bigint as spent_paise,
+         ims.project_spent(p.id) as spent_paise,
          coalesce(bom.estimate,0)::bigint as bom_estimate_paise,
          coalesce(bom.to_buy,0)::bigint as bom_to_buy_paise
        from ims.projects p

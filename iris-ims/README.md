@@ -126,7 +126,7 @@ Add a member on the **Members** page, with an email address. New members start a
   on record, together with their login. You cannot delete yourself or the last administrator. Members with
   history must be set to *Archived* instead, so financial records are never lost.
 
-  Migrations 0009 (claims before payment), 0010 (delete member), 0012 (events and club budget) and 0013 (per-bill contributions) must be applied: `npm run db:migrate`.
+  Migrations 0009 (claims before payment), 0010 (delete member), both 0011 files (read-only members; members see only their own records), 0012 (events and club budget) and 0013 (per-bill contributions) must be applied: `npm run db:migrate`.
 
   Some mail scanners open links before the person does, which uses them up. If that happens, use a temporary
   password instead.
@@ -154,12 +154,12 @@ Members can hold several. Edit them, and purchase approval limits, under Setting
 | Treasurer | See and record money, verify payments, reimbursements, approve purchases up to ₹5,000 |
 | Procurement Manager | Purchases, suppliers, invoices |
 | Inventory Manager | Stock, deliveries, bill of materials |
-| General Member | **Read-only**, except recording their own payments and uploading proofs. See club summaries and inventory |
+| General Member | **Read-only**, except recording their own payments and uploading proofs. Sees only the purchases, payments and claims they are part of, plus projects and inventory |
 | Project Lead | Projects and bill of materials |
 | Auditor | Read-only view of money, documents and the activity log |
 | Faculty Coordinator | Read-only view of money and the activity log |
 
-Requesting a purchase needs the separate *Request purchases* permission (Settings → Roles): give it to a role if some
+Requesting a purchase or a reimbursement needs the separate *Request purchases* permission (Settings → Roles): give it to a role if some
 members should raise requests. Borrowing tools, BOM edits and project edits need *Manage stock*, *Edit any BOM* and
 *Manage projects*.
 

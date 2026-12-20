@@ -52,6 +52,25 @@ a.link { color: var(--accent); } a.link:hover { text-decoration: underline; text
   .tbl tbody tr:hover { @apply bg-hover; }
   .num { @apply text-right whitespace-nowrap; }
   .chip { @apply inline-flex items-center gap-1.5 rounded-[4px] px-1.5 py-px text-[12px] font-medium whitespace-nowrap; }
+
+  .steps { @apply grid grid-cols-4 gap-1.5; }
+  .steps li { @apply border-t-4 border-line pt-2 text-[12px] text-muted; }
+  .steps li.done { @apply border-accent font-medium text-text; }
+}
+
+/* On a phone each row of a list becomes a small card, with its column names beside the values. */
+@media (max-width: 639px) {
+  .input { font-size: 16px; } /* smaller text makes iOS zoom in on focus */
+  .tbl:has(td[data-label]) { display: block; }
+  .tbl:has(td[data-label]) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tbl:has(td[data-label]) tbody, .tbl:has(td[data-label]) tr, .tbl td[data-label] { display: block; }
+  .tbl:has(td[data-label]) tr { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .tbl:has(td[data-label]) tr:last-child { border-bottom: 0; }
+  .tbl td[data-label] { display: flex; justify-content: flex-end; align-items: center; gap: 8px; border: 0; padding: 3px 0; text-align: right; white-space: normal; }
+  .tbl td[data-label]::before { content: attr(data-label); flex: none; margin-right: auto; color: var(--muted); font-weight: 400; }
+  .tbl td[data-label]:first-child { display: block; text-align: left; padding-bottom: 6px; }
+  .tbl td[data-label]:first-child::before { content: none; }
+  .tbl td[data-label]:empty, .tbl td[data-label] > :empty:not(input, img) { display: none; }
 }
 dialog { margin: auto; color: var(--text); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; padding: 0; max-height: 90dvh; width: min(560px, calc(100vw - 24px)); box-shadow: 0 12px 32px -8px rgb(10 20 35 / .35); }
 dialog.wide { width: min(900px, calc(100vw - 24px)); }

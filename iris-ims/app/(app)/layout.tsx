@@ -21,7 +21,6 @@ export default async function AppLayout({
       roles={roles ?? "No role"}
       readOnly={!["purchases.request", "purchases.manage", "finance.manage", "inventory.manage", "bom.edit", "projects.manage", "members.manage", "settings.manage"].some(c.can)}
       demo={!!s?.demo_mode}
-      role={c.can("*") ? "Administrator" : c.can("finance.manage") ? "Finance" : "Member"}
       perms={c.perms}
       active={c.me.status === "active"}>
       {children}
