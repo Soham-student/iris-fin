@@ -12,20 +12,24 @@ const FINANCE = ["fund_purchase", "college_receipt", "repayment", "supplier_refu
 
 function TxnFields({ o, preset, types }: { o: TxnOptions; preset: Preset; types: string[] }) {
   const [type, setType] = useState(preset.type ?? types[0]);
-  const [source, setSource] = useState("college");
+  const [source, setSource] = useState(preset.claim_id || o.claims.length > 0 ? "college" : "external");
   const members = o.finance ? o.members : [o.me];
-  const sel = (name: keyof Preset, label: string, options: Opt[], required = true): Field =>
-    ({ name, label, type: "select", options, required, value: preset[name] ?? (options.length === 1 ? options[0][0] : "") });
+  const sel = (name: keyof Preset, label: string, options: Opt[], required = true, hint?: string): Field =>
+    ({ name, label, type: "select", options, required, hint, value: preset[name] ?? (options.length === 1 ? options[0][0] : "") });
+
+  const noClaimsHint = o.claims.length === 0
+    ? "No active claims yet. Create one in Reimbursements → Claims to the college first, or choose another source above."
+    : undefined;
 
   const f: Field[] = [];
   if (type === "advance") f.push(sel("sender_id", "Paid by", members), sel("purchase_id", "Purchase", o.purchases));
   if (type === "member_transfer") f.push({ ...sel("sender_id", "Sent by", o.members), value: preset.sender_id ?? (o.finance ? "" : o.me[0]) }, sel("receiver_id", "Received by", o.members), sel("purchase_id", "Towards purchase", o.purchases));
   if (type === "fund_deposit") f.push(sel("sender_id", "Deposited by", members), sel("fund_id", "Fund", o.funds));
   if (type === "fund_purchase") f.push(sel("fund_id", "Fund", o.funds), sel("purchase_id", "Purchase", o.purchases));
-  if (type === "college_receipt") f.push(sel("claim_id", "Claim", o.claims), sel("receiver_id", "Received by", o.members));
+  if (type === "college_receipt") f.push(sel("claim_id", "Claim", o.claims, true, noClaimsHint), sel("receiver_id", "Received by", o.members));
   if (type === "repayment") {
     f.push(sel("receiver_id", "Repaid to", o.members), sel("purchase_id", "Against purchase", o.purchases, false));
-    if (source === "college") f.push(sel("claim_id", "From claim", o.claims), sel("sender_id", "Paid out by", o.members, false));
+    if (source === "college") f.push(sel("claim_id", "From claim", o.claims, true, noClaimsHint), sel("sender_id", "Paid out by", o.members, false));
     if (source === "fund") f.push(sel("fund_id", "Fund", o.funds));
   }
   if (type === "supplier_refund") f.push(sel("purchase_id", "Purchase", o.purchases), sel("receiver_id", "Refund received by member", o.members, false), sel("fund_id", "…or returned to fund", o.funds, false));
