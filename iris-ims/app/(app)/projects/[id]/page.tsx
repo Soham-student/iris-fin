@@ -67,13 +67,13 @@ export default async function Project({
         title={p.name}
         sub={
           <>
-            {p.code} · <Badge value={p.status} />
+            {p.code} · {p.kind === "event" ? "Event" : "Project"} · <Badge value={p.status} />
           </>
         }>
         {manage && (
           <FormDialog
             label='Edit'
-            title='Edit project'
+            title={p.kind === 'event' ? 'Edit event' : 'Edit project'}
             action='saveProject'
             hidden={{ id: p.id }}
             fields={projectFields(d.look, d.members, p)}

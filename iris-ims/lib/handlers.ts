@@ -180,6 +180,62 @@ export const handlers: Record<string, Handler> = {
     });
     return { message: `${n} entr${n > 1 ? "ies" : "y"} recorded. Attach proofs from each one below.` };
   },
+  async setParticipants(f, s) {
+    const ids = f.getAll("participant").map(String).filter(Boolean);
+    await db(s, (q) =>
+      q("select ims.set_participants($1,$2::uuid[])", [req(f, "purchase_id"), ids]),
+    );
+    return { message: ids.length ? `Bill shared by ${ids.length}` : "Split cleared" };
+  },
+  async addContributor(f, s) {
+    const po = req(f, "purchase_id");
+    const who = req(f, "member_id");
+    const current = await db(s, (q) =>
+      q<{ member_id: string }>("select member_id from ims.bill_participants($1)", [po]),
+    );
+    const ids = new Set(current.map((r) => r.member_id));
+    if (ids.has(who)) throw new Error("That person is already sharing this bill.");
+    ids.add(who);
+    await db(s, (q) =>
+      q("select ims.set_participants($1,$2::uuid[])", [po, [...ids]]),
+    );
+    if (!bool(f, "rebalance") || !s.can("finance.manage"))
+      return { message: "Added. Everyone's share is now recalculated." };
+    const rows = await db(s, (q) =>
+      q<any>("select * from ims.bill_contributions() where purchase_id=$1 and member_id is not null", [po]),
+    );
+    const over = rows
+      .map((r) => ({ id: r.member_id, d: Number(r.contributed) - Number(r.share ?? 0) }))
+      .filter((r) => r.d > 0);
+    const under = rows
+      .map((r) => ({ id: r.member_id, d: Number(r.share ?? 0) - Number(r.contributed) }))
+      .filter((r) => r.d > 0);
+    const items: any[] = [];
+    for (const u of under)
+      for (const o of over) {
+        const amt = Math.min(u.d, o.d);
+        if (amt <= 0) continue;
+        u.d -= amt;
+        o.d -= amt;
+        items.push({
+          type: "member_transfer",
+          sender_id: u.id,
+          receiver_id: o.id,
+          purchase_id: po,
+          amount_paise: amt,
+          verified: true,
+          method: "Cash/UPI",
+          description: "Bill split rebalanced after a new contributor joined",
+          idempotency_key: str(f, "_key") ? `${str(f, "_key")}:${items.length}` : undefined,
+        });
+      }
+    if (!items.length)
+      return { message: "Added. Nobody had paid more than their new share, so no money needs to move." };
+    await call(s, "post_many", items);
+    return {
+      message: `Added. ${items.length} transfer${items.length > 1 ? "s" : ""} recorded so everyone's payment matches the new equal share.`,
+    };
+  },
   async verifyTxn(f, s) {
     await db(s, (q) => q("select ims.verify_txn($1)", [req(f, "id")]));
     return { message: "Verified" };
@@ -263,6 +319,12 @@ export const handlers: Record<string, Handler> = {
       invoice_not_required: bool(f, "invoice_not_required"),
       is_historical: bool(f, "is_historical"),
     });
+    if (f.get("participants_shown")) {
+      const ids = f.getAll("participant").map(String).filter(Boolean);
+      await db(s, (q) =>
+        q("select ims.set_participants($1,$2::uuid[])", [id, ids]),
+      );
+    }
     if (invoiceFile) {
       const bytes = Buffer.from(await invoiceFile.arrayBuffer());
       if (bytes.subarray(0, 5).toString("ascii") !== "%PDF-")
@@ -542,6 +604,7 @@ export const handlers: Record<string, Handler> = {
     const id = await db(s, (q) =>
       save(q, "projects", str(f, "id"), {
         name: req(f, "name"),
+        kind: str(f, "kind") === "event" ? "event" : "project",
         description: str(f, "description"),
         category: str(f, "category"),
         lead_id: str(f, "lead_id"),
@@ -740,6 +803,18 @@ export const handlers: Record<string, Handler> = {
       );
       if (!rows.length)
         throw new Error("You do not have permission to change settings.");
+    });
+  },
+  async saveClubBudget(f, s) {
+    must(s, "settings.manage");
+    const paise = amount(f, "club_budget");
+    await db(s, async (q) => {
+      const rows = await q(
+        "update ims.settings set club_budget_paise=$1 where true returning id",
+        [paise ?? 0],
+      );
+      if (!rows.length)
+        throw new Error("You do not have permission to change the club budget.");
     });
   },
   async saveLookup(f, s) {

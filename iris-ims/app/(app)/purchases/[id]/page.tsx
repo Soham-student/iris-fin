@@ -48,9 +48,12 @@ export default async function Purchase({
         "select i.*, c.part_id from ims.purchase_items i left join ims.components c on c.id=i.component_id where i.purchase_id=$1 order by i.name",
         [p.id],
       ),
-      contributors: await q("select * from ims.purchase_contributors($1)", [
-        p.id,
-      ]),
+      contributors: await q(
+        "select * from ims.bill_contributions() where purchase_id=$1",
+        [p.id],
+      ),
+      sharers: await q("select member_id, full_name from ims.bill_participants($1)", [p.id]),
+      allMembers: await options.members(q),
       txns: await q<Txn>(sql, args),
       files: await attachmentsFor(q, "purchase", p.id),
       claims: await q(
@@ -368,7 +371,7 @@ export default async function Purchase({
       </Panel>
 
       <Panel
-        title='Payment contributors'
+        title='Who pays what'
         actions={
           <>
             {finance && p.status !== "cancelled" && (
@@ -385,6 +388,70 @@ export default async function Purchase({
                 ]}
               />
             )}
+            {(manage || finance || ownRequest) && p.status !== "cancelled" && (
+              <FormDialog
+                label={d.sharers.length ? "Change who shares" : "Split between people"}
+                title={`Who is chipping in for ${p.po_no}?`}
+                action='setParticipants'
+                hidden={{ purchase_id: p.id }}
+                submit='Save split'>
+                <p className='text-muted'>
+                  The bill ({money(p.total_paise)}) is divided equally between
+                  the people you tick. Someone who has already paid cannot be
+                  removed.
+                </p>
+                <div className='grid grid-cols-2 gap-x-4 gap-y-1'>
+                  {d.allMembers.map(([v, l]: [string, string]) => (
+                    <label key={v} className='flex items-center gap-2'>
+                      <input
+                        type='checkbox'
+                        name='participant'
+                        value={v}
+                        defaultChecked={d.sharers.some((x: any) => x.member_id === v)}
+                      />
+                      {l}
+                    </label>
+                  ))}
+                </div>
+              </FormDialog>
+            )}
+            {(manage || finance || ownRequest) &&
+              p.status !== "cancelled" &&
+              d.sharers.length > 0 && (
+                <FormDialog
+                  label='Add a late contributor'
+                  title='Someone else is joining this bill'
+                  action='addContributor'
+                  hidden={{ purchase_id: p.id }}
+                  submit='Add and recalculate'>
+                  <label className='field'>
+                    <span>Member</span>
+                    <select className='input' name='member_id' required defaultValue=''>
+                      <option value='' disabled>
+                        Choose…
+                      </option>
+                      {d.allMembers
+                        .filter(([v]: [string, string]) => !d.sharers.some((x: any) => x.member_id === v))
+                        .map(([v, l]: [string, string]) => (
+                          <option key={v} value={v}>
+                            {l}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <p className='text-muted'>
+                    Everyone's equal share is recalculated for the new number
+                    of people.
+                  </p>
+                  {finance && (
+                    <label className='flex gap-2'>
+                      <input type='checkbox' name='rebalance' defaultChecked />
+                      The new person pays the others back now (records the
+                      transfers so the amounts match the new shares)
+                    </label>
+                  )}
+                </FormDialog>
+              )}
             {p.status !== "cancelled" && (
               <>
                 <TxnDialog
@@ -406,12 +473,12 @@ export default async function Purchase({
           rows={d.contributors}
           empty={
             c.can("finance.view") || d.sharesVisible
-              ? "No payments recorded."
+              ? "Nobody has been added yet. Use “Split between people” to say who is chipping in."
               : "Individual contributions are visible to finance officers. None of yours are recorded here."
           }
           cols={[
             {
-              h: "Contributor",
+              h: "Person",
               cell: (r: any) =>
                 r.member_id ? (
                   <Link className='link' href={`/members/${r.member_id}`}>
@@ -421,12 +488,23 @@ export default async function Purchase({
                   r.holder
                 ),
             },
-            { h: "Bears", num: true, cell: (r: any) => money(r.contributed) },
-            { h: "Returned", num: true, cell: (r: any) => money(r.returned) },
             {
-              h: "Still owed",
+              h: "Share",
               num: true,
-              cell: (r: any) => <b>{money(r.outstanding)}</b>,
+              cell: (r: any) => (r.share == null ? "—" : money(r.share)),
+            },
+            { h: "Paid", num: true, cell: (r: any) => money(r.contributed) },
+            {
+              h: "Still to pay",
+              num: true,
+              cell: (r: any) =>
+                r.share == null ? "—" : money(Math.max(Number(r.share) - Number(r.contributed), 0)),
+            },
+            { h: "Paid back", num: true, cell: (r: any) => money(r.returned) },
+            {
+              h: "To get back",
+              num: true,
+              cell: (r: any) => <b>{money(r.owed)}</b>,
             },
           ]}
         />

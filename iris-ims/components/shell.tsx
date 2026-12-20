@@ -26,14 +26,13 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { ActionButton } from "./form";
 
 type Item = readonly [string, string, typeof Users];
 const GROUPS: { label: string | null; items: Item[] }[] = [
   { label: null, items: [["/", "Overview", LayoutDashboard]] },
   { label: "Procurement", items: [["/purchases", "Purchases", Receipt], ["/suppliers", "Suppliers", Store]] },
-  { label: "Finance", items: [["/ledger", "Financial Ledger", Banknote], ["/reimbursements", "Reimbursements", HandCoins], ["/fund", "Common Fund", PiggyBank], ["/budgets", "Budgets", Wallet]] },
-  { label: "Inventory and projects", items: [["/inventory", "Inventory", Boxes], ["/bom", "Bill of Materials", ListTree], ["/projects", "Projects", FolderKanban]] },
+  { label: "Finance", items: [["/ledger", "Financial Ledger", Banknote], ["/reimbursements", "Reimbursements", HandCoins], ["/contributions", "Contributions", PiggyBank], ["/budgets", "Budgets", Wallet]] },
+  { label: "Inventory and projects", items: [["/inventory", "Inventory", Boxes], ["/bom", "Bill of Materials", ListTree], ["/projects", "Projects / Events", FolderKanban]] },
   { label: "Organisation", items: [["/members", "Members", Users], ["/documents", "Documents", FileText]] },
   { label: "Administration", items: [["/activity", "Logs", Activity], ["/settings", "Settings", Settings]] },
 ];
@@ -87,9 +86,11 @@ function ProfileMenu({ user, roles }: { user: string; roles: string }) {
             <UserRound size={15} className='text-muted' /> My profile
           </Link>
           <div className='border-t border-line [&_form]:w-full'>
-            <ActionButton action='logout' className={`${item} text-[var(--bad)]`}>
-              <LogOut size={15} /> Sign out
-            </ActionButton>
+            <form method='post' action='/auth/signout'>
+              <button className={`${item} text-[var(--bad)]`}>
+                <LogOut size={15} /> Sign out
+              </button>
+            </form>
           </div>
         </div>
       )}

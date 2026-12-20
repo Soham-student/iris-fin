@@ -85,9 +85,9 @@ export default async function Overview() {
               : undefined,
           },
           {
-            label: "Common fund balance",
+            label: "Pooled deposits balance",
             value: money(d.fund_balance),
-            href: "/fund",
+            href: "/pools",
           },
           { label: "Inventory items", value: d.items, href: "/inventory" },
           {

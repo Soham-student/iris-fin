@@ -126,7 +126,7 @@ Add a member on the **Members** page, with an email address. New members start a
   on record, together with their login. You cannot delete yourself or the last administrator. Members with
   history must be set to *Archived* instead, so financial records are never lost.
 
-  Migrations 0009 (claims before payment) and 0010 (delete member) must be applied: `npm run db:migrate`.
+  Migrations 0009 (claims before payment), 0010 (delete member), 0012 (events and club budget) and 0013 (per-bill contributions) must be applied: `npm run db:migrate`.
 
   Some mail scanners open links before the person does, which uses them up. If that happens, use a temporary
   password instead.

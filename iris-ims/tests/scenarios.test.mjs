@@ -352,6 +352,54 @@ test("deleting a member: only without history, never yourself or the last admini
   await sys("delete from auth.users where id=$1", [uid]);
 });
 
+test("a bill is split equally between the people sharing it, per bill, and repaid per bill", async () => {
+  const po = await newPurchase(500);
+  const who = [M.a, M.b, M.c, M.d, M.e].map((m) => m.id);
+  await as("admin", "select ims.set_participants($1,$2::uuid[])", [po, who]);
+  let rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [po]);
+  assert.equal(rows.length, 5);
+  assert.ok(rows.every((r) => Number(r.share) === 10000 && Number(r.contributed) === 0));
+  // someone with no permission cannot change the split
+  await assert.rejects(as("a", "select ims.set_participants($1,$2::uuid[])", [po, [M.a.id]]), /permission/i);
+
+  // each pays their share
+  for (const n of ["a", "b", "c", "d", "e"]) await advance(n, po, 100);
+  rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [po]);
+  assert.ok(rows.every((r) => Number(r.contributed) === 10000 && Number(r.owed) === 10000));
+  // paid contributors cannot be removed from the bill
+  await assert.rejects(as("admin", "select ims.set_participants($1,$2::uuid[])", [po, who.slice(1)]), /already paid/);
+
+  // the club is repaid for this bill only: each gets their own share back, nobody else's
+  const cl = await claim([po]);
+  await receive(cl, 500);
+  const dist = await as("treasurer", "select * from ims.suggest_distribution($1)", [cl]);
+  assert.equal(dist.length, 5);
+  assert.ok(dist.every((r) => Number(r.suggested) === 10000));
+  await as("treasurer", "select ims.confirm_distribution($1)", [JSON.stringify({ claim_id: cl, lines: dist.map((r) => ({ purchase_id: r.purchase_id, member_id: r.member_id, amount_paise: r.suggested })) })]);
+  rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [po]);
+  assert.ok(rows.every((r) => Number(r.owed) === 0 && Number(r.returned) === 10000));
+});
+
+test("a late contributor changes everyone's share, and rebalancing moves the money between people", async () => {
+  const po = await newPurchase(300);
+  await as("admin", "select ims.set_participants($1,$2::uuid[])", [po, [M.a.id, M.b.id, M.c.id]]);
+  for (const n of ["a", "b", "c"]) await advance(n, po, 100);
+  await as("admin", "select ims.set_participants($1,$2::uuid[])", [po, [M.a.id, M.b.id, M.c.id, M.d.id]]);
+  let rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [po]);
+  assert.ok(rows.every((r) => Number(r.share) === 7500));
+  // d pays a, b and c 25 each... one transfer per overpaid person
+  for (const n of ["a", "b", "c"])
+    await post("admin", { type: "member_transfer", sender_id: M.d.id, receiver_id: M[n].id, purchase_id: po, amount_paise: 2500, verified: true });
+  rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [po]);
+  assert.ok(rows.every((r) => Number(r.contributed) === 7500 && Number(r.owed) === 7500));
+  assert.equal(rows.length, 4);
+  // the remainder paise go to the first people so the shares always add up to the bill
+  const odd = await newPurchase(100);
+  await as("admin", "select ims.set_participants($1,$2::uuid[])", [odd, [M.a.id, M.b.id, M.c.id]]);
+  rows = await as("admin", "select * from ims.bill_contributions() where purchase_id=$1", [odd]);
+  assert.equal(rows.reduce((t, r) => t + Number(r.share), 0), 10000);
+});
+
 test("demo data loads, reconciles and can be removed", async () => {
   execFileSync("bash", ["tests/reset-db.sh", "ims_demo"], { stdio: "pipe" });
   const c = new pg.Client({ connectionString: `${ADMIN}/ims_demo` });

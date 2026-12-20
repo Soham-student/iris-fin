@@ -5,7 +5,17 @@ export const projectFields = (
   members: [string, string][],
   v: any = {},
 ): Field[] => [
-  { name: "name", label: "Project name", required: true, value: v.name },
+  {
+    name: "kind",
+    label: "Type",
+    type: "select",
+    value: v.kind ?? "project",
+    options: [
+      ["project", "Project"],
+      ["event", "Event"],
+    ],
+  },
+  { name: "name", label: "Name", required: true, value: v.name },
   {
     name: "category",
     label: "Category",
@@ -20,7 +30,7 @@ export const projectFields = (
   },
   {
     name: "lead_id",
-    label: "Project lead",
+    label: "Lead / organiser",
     type: "select",
     options: members,
     value: v.lead_id,

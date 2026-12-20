@@ -6,9 +6,6 @@ import {
   Table,
   Badge,
   Stats,
-  Pager,
-  pageNo,
-  PAGE_SIZE,
   type Search,
 } from "@/components/ui";
 import { FormDialog } from "@/components/form";
@@ -24,11 +21,19 @@ export default async function Reimbursements({
   const finance = c.can("finance.manage");
   const d = await c.db(async (q) => ({
     dash: (await q("select ims.dashboard() as d"))[0].d,
-    rows: await q(
-      `select c.*, s.claimed, s.received, s.held, count(*) over() as total,
-         (select string_agg(p.po_no, ', ' order by p.po_no) from ims.claim_purchases cp join ims.purchases p on p.id=cp.purchase_id where cp.claim_id=c.id) as purchases
-       from ims.claims c cross join lateral ims.claim_stats(c.id) s order by c.created_at desc, c.claim_no desc limit ${PAGE_SIZE} offset $1`,
-      [(pageNo(s) - 1) * PAGE_SIZE],
+    projects: await q(
+      "select id, name, kind from ims.projects order by kind, name",
+    ),
+    bills: await q(
+      `select po.id, po.po_no, po.purchase_date, po.project_id, po.total_paise,
+         coalesce(sp.name,'—') as supplier, pm.claimed_paise, pm.reimbursed_paise, pm.has_invoice,
+         coalesce((select json_agg(json_build_object('id',c.id,'no',c.claim_no,'stage',c.stage) order by c.claim_no)
+                   from ims.claim_purchases cp join ims.claims c on c.id=cp.claim_id
+                   where cp.purchase_id=po.id),'[]'::json) as claims
+       from ims.purchases po join ims.purchase_money pm on pm.purchase_id=po.id
+       left join ims.suppliers sp on sp.id=po.supplier_id
+       where po.status<>'cancelled'
+       order by po.purchase_date desc, po.po_no limit 1000`,
     ),
     open: finance
       ? await q(
@@ -39,6 +44,15 @@ export default async function Reimbursements({
       : [],
   }));
   const x = d.dash;
+  const groups: any[] = [
+    ...d.projects.map((p: any) => ({ ...p, bills: d.bills.filter((b: any) => b.project_id === p.id) })),
+    { id: null, name: "Not linked to a project or event", bills: d.bills.filter((b: any) => !b.project_id) },
+  ]
+    .filter((g) => g.bills.length)
+    .map((g) => {
+      const sum = (k: string) => g.bills.reduce((t: number, b: any) => t + Number(b[k]), 0);
+      return { ...g, total: sum("total_paise"), claimed: sum("claimed_paise"), reimbursed: sum("reimbursed_paise") };
+    });
 
   return (
     <>
@@ -125,50 +139,57 @@ export default async function Reimbursements({
           },
         ]}
       />
-      <Panel>
-        <Table
-          rows={d.rows}
-          empty='No claims yet.'
-          cols={[
-            {
-              h: "Claim",
-              cell: (r: any) => (
-                <Link
-                  className='link whitespace-nowrap'
-                  href={`/reimbursements/${r.id}`}>
-                  {r.claim_no}
-                </Link>
-              ),
-            },
-            { h: "Purchases", cell: (r: any) => r.purchases },
-            { h: "Stage", cell: (r: any) => <Badge value={r.stage} /> },
-            { h: "Claimed", num: true, cell: (r: any) => money(r.claimed) },
-            {
-              h: "Approved",
-              num: true,
-              cell: (r: any) =>
-                r.approved_paise === null ? "—" : money(r.approved_paise),
-            },
-            { h: "Received", num: true, cell: (r: any) => money(r.received) },
-            {
-              h: "Pending",
-              num: true,
-              cell: (r: any) =>
-                r.stage === "rejected"
-                  ? "—"
-                  : money((r.approved_paise ?? r.claimed) - r.received),
-            },
-            { h: "To distribute", num: true, cell: (r: any) => money(r.held) },
-            { h: "Submitted", cell: (r: any) => fmtDate(r.submitted_on) },
-            { h: "College ref.", cell: (r: any) => r.college_ref ?? "—" },
-          ]}
-        />
-        <Pager
-          search={s}
-          total={d.rows[0]?.total ?? 0}
-          path='/reimbursements'
-        />
-      </Panel>
+      {groups.map((g: any) => (
+        <Panel
+          key={g.id ?? "none"}
+          title={`${g.name}${g.kind ? (g.kind === "event" ? " · Event" : " · Project") : ""}`}>
+          <div className='flex flex-wrap gap-x-6 gap-y-1 border-b border-line px-3 py-2 text-[12.5px]'>
+            <span>Bills: <b>{money(g.total)}</b></span>
+            <span>Claimed: <b>{money(g.claimed)}</b></span>
+            <span>Received from college: <b>{money(g.reimbursed)}</b></span>
+          </div>
+          <Table
+            rows={g.bills}
+            empty='No bills yet.'
+            cols={[
+              {
+                h: "Bill",
+                cell: (r: any) => (
+                  <Link className='link whitespace-nowrap' href={`/purchases/${r.id}`}>
+                    {r.po_no}
+                  </Link>
+                ),
+              },
+              { h: "Date", cell: (r: any) => fmtDate(r.purchase_date) },
+              { h: "Supplier", cell: (r: any) => r.supplier },
+              { h: "Amount", num: true, cell: (r: any) => money(r.total_paise) },
+              { h: "Claimed", num: true, cell: (r: any) => money(r.claimed_paise) },
+              { h: "Received", num: true, cell: (r: any) => money(r.reimbursed_paise) },
+              {
+                h: "Claims",
+                cell: (r: any) =>
+                  r.claims.length ? (
+                    <div className='flex flex-wrap items-center gap-1'>
+                      {r.claims.map((cl: any) => (
+                        <span key={cl.id} className='whitespace-nowrap'>
+                          <Link className='link' href={`/reimbursements/${cl.id}`}>{cl.no}</Link>{" "}
+                          <Badge value={cl.stage} />
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className='text-muted'>Not claimed</span>
+                  ),
+              },
+              {
+                h: "Invoice",
+                cell: (r: any) =>
+                  r.has_invoice ? "Yes" : <span className='text-red-600'>Missing</span>,
+              },
+            ]}
+          />
+        </Panel>
+      ))}
     </>
   );
 }

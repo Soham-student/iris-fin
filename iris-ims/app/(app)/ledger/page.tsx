@@ -28,7 +28,7 @@ export default async function Ledger({
     ? `
       select p.id, 'purchase'::text as kind, p.purchase_date::timestamptz as occurred_at,
         p.po_no as reference, 'Purchase'::text as entry_type, p.project_id,
-        coalesce(pr.name, 'Unassigned project') as project,
+        coalesce(pr.name, 'Not linked to a project or event') as project,
         coalesce(s.name, '—') as party,
         coalesce((select string_agg(i.name, ', ' order by i.name) from ims.purchase_items i where i.purchase_id=p.id), '') as details,
         p.total_paise as amount_paise,
@@ -58,7 +58,7 @@ export default async function Ledger({
                   when t.type in ('repayment','fund_restore') then 'Reimbursement payment'
                   else 'Payment' end as entry_type,
              coalesce(t.project_id, po.project_id) as project_id,
-             coalesce(pr.name, 'Unassigned project') as project,
+             coalesce(pr.name, 'Not linked to a project or event') as project,
              coalesce(t.counterparty, sender.full_name, fund.name, receiver.full_name, '—') as party,
              coalesce(t.description, '') as details,
              t.amount_paise,
@@ -102,6 +102,14 @@ export default async function Ledger({
       o: await txnOptions(q, c.me, c.can("finance.manage")),
     };
   });
+  const groups: { key: string; name: string; rows: any[]; purchases: number }[] = [];
+  for (const r of d.rows as any[]) {
+    const key = r.project_id ?? "none";
+    let g = groups.find((x) => x.key === key);
+    if (!g) groups.push((g = { key, name: r.project, rows: [], purchases: 0 }));
+    g.rows.push(r);
+    if (r.kind === "purchase" && r.record_status !== "cancelled") g.purchases += Number(r.amount_paise);
+  }
   const exportQs = qs(s, {
     page: undefined,
     view: undefined,
@@ -112,7 +120,7 @@ export default async function Ledger({
   return (
     <>
       <PageHeader
-        title='Transactions'
+        title='Financial Ledger'
         sub={
           c.can("finance.view")
             ? "Every rupee, in one place"
@@ -142,8 +150,8 @@ export default async function Ledger({
                   name='project'
                   defaultValue={s.project ?? ""}
                   className='input !w-auto max-w-48'
-                  aria-label='Project'>
-                  <option value=''>All projects</option>
+                  aria-label='Project or event'>
+                  <option value=''>All projects and events</option>
                   {d.projects.map(([v, l]) => (
                     <option key={v} value={v}>
                       {l}
@@ -178,10 +186,21 @@ export default async function Ledger({
             <button className='btn'>Apply</button>
           </form>
         </div>
-        <Table
-          rows={d.rows}
-          empty='No transactions, purchases, or reimbursements match these filters.'
-          cols={[
+      </Panel>
+      {groups.length === 0 && (
+        <Panel>
+          <p className='p-3 text-muted'>No transactions, purchases, or reimbursements match these filters.</p>
+        </Panel>
+      )}
+      {groups.map((g) => (
+        <Panel key={g.key} title={g.name}>
+          <div className='border-b border-line px-3 py-2 text-[12.5px]'>
+            {g.rows.length} record{g.rows.length === 1 ? "" : "s"} · Purchases on this page: <b>{money(g.purchases)}</b>
+          </div>
+          <Table
+            rows={g.rows}
+            empty=''
+            cols={[
             {
               h: "Record",
               cell: (r: any) => (
@@ -202,7 +221,7 @@ export default async function Ledger({
               ),
             },
             { h: "Type", cell: (r: any) => r.entry_type },
-            { h: "Project", cell: (r: any) => r.project },
+            { h: "Project / event", cell: (r: any) => r.project },
             { h: "Supplier / party", cell: (r: any) => r.party },
             {
               h: "Details",
@@ -222,7 +241,7 @@ export default async function Ledger({
                   <Badge
                     value={r.reimbursement === "Reimbursed" ? "paid" : "unpaid"}
                     text={r.reimbursement}
-                  />
+                    />
                 ),
             },
             {
@@ -231,6 +250,9 @@ export default async function Ledger({
             },
           ]}
         />
+        </Panel>
+      ))}
+      <Panel>
         <Pager search={s} total={d.rows[0]?.total ?? 0} path='/ledger' />
       </Panel>
     </>
